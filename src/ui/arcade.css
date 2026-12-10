@@ -189,7 +189,7 @@
 
 .arc-badge {
   position: absolute;
-  top: 110px;
+  top: 140px;
   right: 16px;
   display: flex;
   flex-direction: column;
@@ -247,7 +247,7 @@
 
 .arc-offline {
   position: absolute;
-  top: 110px;
+  top: 140px;
   right: 16px;
   padding: 10px 14px;
   background: #000;
