@@ -33,6 +33,9 @@ export function ScoreEntry(props: {
   maxStreak: number
   mode: ScoreMode
   onSubmitted: () => void
+  /** The focused initials box would swallow the game-over shortcuts: Esc, and Enter with no initials. */
+  onEscape?: () => void
+  onEmptyEnter?: () => void
 }) {
   const [initials, setInitials] = useState(loadInitials)
   const [status, setStatus] = useState<Status>('idle')
@@ -100,7 +103,11 @@ export function ScoreEntry(props: {
           onChange={(e) => setInitials(filterInitials(e.target.value))}
           onKeyDown={(e) => {
             e.stopPropagation()
-            if (e.key === 'Enter') void submit()
+            if (e.key === 'Escape') props.onEscape?.()
+            else if (e.key === 'Enter') {
+              if (initials.length === 0) props.onEmptyEnter?.()
+              else void submit()
+            }
           }}
         />
         <button

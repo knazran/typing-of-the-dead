@@ -402,7 +402,8 @@ export function App() {
         if (versusLive) {
           roomRef.current?.sendAttack(e.streak % 10 === 0 ? 'brute' : 'sprinter', 1)
           toast('ATTACK SENT')
-        } else {
+        } else if (live) {
+          // Not in the title-screen demo, where the call-out lands on the tagline.
           toast(`${streakCallout(e.streak)} x${e.streak}`)
         }
       } else if (e.type === 'gameover') {
@@ -820,14 +821,18 @@ export function App() {
                 <dd>{pad(over.wpm, 3)}</dd>
               </dl>
               <div className="over-entry">
-                <ScoreEntry
-                  key={over.id}
-                  score={over.score}
-                  wpm={over.wpm}
-                  maxStreak={over.bestStreak}
-                  mode="solo"
-                  onSubmitted={bumpBoard}
-                />
+                {over.score > 0 && (
+                  <ScoreEntry
+                    key={over.id}
+                    score={over.score}
+                    wpm={over.wpm}
+                    maxStreak={over.bestStreak}
+                    mode="solo"
+                    onSubmitted={bumpBoard}
+                    onEscape={() => startMode('attract')}
+                    onEmptyEnter={startSolo}
+                  />
+                )}
               </div>
               <div className="buttons">
                 <button className="arcade-btn" onClick={blurAnd(startSolo)}>
@@ -860,14 +865,18 @@ export function App() {
                 <dd>{pad(over.wpm, 3)}</dd>
               </dl>
               <div className="over-entry">
-                <ScoreEntry
-                  key={over.id}
-                  score={over.score}
-                  wpm={over.wpm}
-                  maxStreak={over.bestStreak}
-                  mode="versus"
-                  onSubmitted={bumpBoard}
-                />
+                {over.score > 0 && (
+                  <ScoreEntry
+                    key={over.id}
+                    score={over.score}
+                    wpm={over.wpm}
+                    maxStreak={over.bestStreak}
+                    mode="versus"
+                    onSubmitted={bumpBoard}
+                    onEscape={leaveVersus}
+                    onEmptyEnter={rematch}
+                  />
+                )}
               </div>
               <div className="buttons">
                 <button className="arcade-btn" onClick={blurAnd(rematch)}>

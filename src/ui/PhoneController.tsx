@@ -162,7 +162,7 @@ export function PhoneController(props: { roomCode: string }): JSX.Element {
       <div className="arc-topbar">
         <span className={`arc-status ${status === 'lost' ? 'arc-lost' : ''}`}>{statusText}</span>
         <span className="arc-score">{String(sync?.score ?? 0).padStart(6, '0')}</span>
-        <span className="arc-streak">x{sync?.streak ?? 0}</span>
+        <span className="arc-streak">STREAK {sync?.streak ?? 0}</span>
       </div>
       {incoming && <div className="arc-incoming">INCOMING</div>}
       <div className="arc-center">{center}</div>
