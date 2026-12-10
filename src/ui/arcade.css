@@ -12,7 +12,10 @@
 .arc-phone {
   --arc-accent: #e8e6d9;
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  /* PhoneController overrides height and top from visualViewport so the keyboard never covers it. */
   height: 100dvh;
   overflow: hidden;
   display: flex;
@@ -145,7 +148,9 @@
 
 .arc-tapzone {
   position: relative;
-  height: 30dvh;
+  flex: 0 0 auto;
+  height: 30%;
+  min-height: 52px;
   display: flex;
   align-items: center;
   justify-content: center;

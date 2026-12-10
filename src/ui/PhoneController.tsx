@@ -1,5 +1,5 @@
 // Phone-as-controller. Deliberately imports no three / scene / game code so phones load fast.
-import { useEffect, useRef, useState, type ChangeEvent, type JSX } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type JSX } from 'react'
 import { getOrCreatePlayerId } from '../supabase/client'
 import {
   joinArcadeAsController,
@@ -20,9 +20,30 @@ export function PhoneController(props: { roomCode: string }): JSX.Element {
   const [sync, setSync] = useState<HostSync | null>(null)
   const [flash, setFlash] = useState<{ kind: ArcadeHapticKind; n: number } | null>(null)
   const [incoming, setIncoming] = useState(false)
-  const [value, setValue] = useState('')
   const linkRef = useRef<ArcadeControllerLink | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  /** What the input held after the last input event, so each event sends only what was added. */
+  const prevRef = useRef('')
+
+  // Keep the whole controller inside the area above the on-screen keyboard. Android keeps the layout
+  // viewport full height and scrolls the focused input into view, which pushed the word off screen.
+  useEffect(() => {
+    const vv = window.visualViewport
+    const root = rootRef.current
+    if (!vv || !root) return
+    const fit = () => {
+      root.style.height = `${vv.height}px`
+      root.style.top = `${vv.offsetTop}px`
+    }
+    fit()
+    vv.addEventListener('resize', fit)
+    vv.addEventListener('scroll', fit)
+    return () => {
+      vv.removeEventListener('resize', fit)
+      vv.removeEventListener('scroll', fit)
+    }
+  }, [])
 
   useEffect(() => {
     let incomingTimer: ReturnType<typeof setTimeout> | undefined
@@ -54,10 +75,23 @@ export function PhoneController(props: { roomCode: string }): JSX.Element {
     }
   }, [roomCode])
 
-  const onChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const chars = e.target.value.toUpperCase().replace(/[^A-Z0-9 -]/g, '')
-    for (const ch of chars) linkRef.current?.sendChar(ch)
-    setValue('')
+  const clearInput = () => {
+    if (inputRef.current) inputRef.current.value = ''
+    prevRef.current = ''
+  }
+
+  // Android keyboards compose a whole word ("h", "he", "hel") and re-send it on every key. Clearing the
+  // field mid-composition makes them drop or repeat letters, so the field is left alone while composing
+  // and each event sends only the characters added since the previous one.
+  const onInput = (e: FormEvent<HTMLInputElement>) => {
+    const v = e.currentTarget.value
+    const prev = prevRef.current
+    let same = 0
+    while (same < prev.length && same < v.length && prev[same] === v[same]) same++
+    const added = v.slice(same).toUpperCase().replace(/[^A-Z0-9 -]/g, '')
+    for (const ch of added) linkRef.current?.sendChar(ch)
+    if ((e.nativeEvent as InputEvent).isComposing) prevRef.current = v
+    else clearInput()
   }
 
   const focusInput = () => inputRef.current?.focus()
@@ -110,7 +144,7 @@ export function PhoneController(props: { roomCode: string }): JSX.Element {
   }
 
   return (
-    <div className={`arc-phone ${accent}`}>
+    <div ref={rootRef} className={`arc-phone ${accent}`}>
       <div className="arc-brand">QWERTY OF THE DEAD // CONTROLLER</div>
       <div className="arc-topbar">
         <span className={`arc-status ${status === 'lost' ? 'arc-lost' : ''}`}>{statusText}</span>
@@ -125,8 +159,8 @@ export function PhoneController(props: { roomCode: string }): JSX.Element {
           ref={inputRef}
           className="arc-input"
           type="text"
-          value={value}
-          onChange={onChange}
+          onInput={onInput}
+          onCompositionEnd={clearInput}
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="characters"
