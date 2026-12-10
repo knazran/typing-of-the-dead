@@ -97,13 +97,16 @@ export function PhoneController(props: { roomCode: string }): JSX.Element {
   } else if (sync.lockedWord) {
     const w = sync.lockedWord
     center = (
-      <div className="arc-word" style={{ fontSize: `min(14vw, calc(90vw / ${w.length}))` }}>
-        <span className="arc-typed">{w.slice(0, sync.typedLen)}</span>
-        <span className="arc-rest">{w.slice(sync.typedLen)}</span>
-      </div>
+      <>
+        <div className="arc-word" style={{ fontSize: `min(14vw, calc(90vw / ${w.length}))` }}>
+          <span className="arc-typed">{w.slice(0, sync.typedLen)}</span>
+          <span className="arc-rest">{w.slice(sync.typedLen)}</span>
+        </div>
+        <div className="arc-hint">TYPE IT</div>
+      </>
     )
   } else {
-    center = <div className="arc-msg">TYPE ANY ZOMBIE ON SCREEN</div>
+    center = <div className="arc-msg">WAITING FOR A ZOMBIE</div>
   }
 
   return (

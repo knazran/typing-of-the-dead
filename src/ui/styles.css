@@ -130,6 +130,93 @@ body,
   }
 }
 
+/* Position and size live in the inline translate/scale properties, so these own `transform`. */
+.tag.punch {
+  animation: tag-punch 0.12s steps(2, end);
+}
+
+@keyframes tag-punch {
+  0% {
+    transform: scale(1.3);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.tag.shake {
+  animation: tag-shake 0.15s steps(1, end);
+}
+
+@keyframes tag-shake {
+  0% {
+    transform: translateX(-6px);
+    border-color: var(--red);
+    background: var(--red);
+  }
+  25% {
+    transform: translateX(6px);
+  }
+  50% {
+    transform: translateX(-4px);
+    border-color: var(--red);
+    background: var(--red);
+  }
+  75% {
+    transform: translateX(3px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+/* Hide every word tag (and pop) while a game over / versus result overlay is up. */
+.app.is-over .tags {
+  display: none;
+}
+
+/* ---------- score pops ---------- */
+
+.pop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2000;
+  transform: translate(-50%, -100%);
+  color: var(--yellow);
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-shadow: 2px 2px 0 var(--black);
+  opacity: 0;
+}
+
+.app.arcade .pop {
+  color: var(--green);
+}
+
+.app .pop.p2 {
+  color: #35e0ff;
+}
+
+.pop.show {
+  animation: pop-rise 0.6s steps(6, end) forwards;
+}
+
+@keyframes pop-rise {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -100%);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% - 40px));
+  }
+}
+
 /* ---------- HUD ---------- */
 
 .hud {
@@ -162,7 +249,36 @@ body,
 }
 
 .mult {
+  color: var(--bone);
+}
+
+.mult[data-tier='x2'] {
   color: var(--green);
+}
+
+.mult[data-tier='x3'] {
+  color: var(--yellow);
+}
+
+.mult[data-tier='x5'] {
+  color: var(--red);
+}
+
+.value.punch {
+  animation: hud-punch 0.24s steps(3, end);
+}
+
+.hud-tr .value.punch {
+  transform-origin: 100% 50%;
+}
+
+@keyframes hud-punch {
+  0% {
+    transform: scale(1.45);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 .stat + .stat {
@@ -215,6 +331,40 @@ body,
   background: var(--red);
 }
 
+.hp i.lost {
+  animation: hp-lost 0.1s steps(1, end) 5;
+}
+
+@keyframes hp-lost {
+  0% {
+    background: var(--bone);
+    border-color: var(--bone);
+  }
+  50% {
+    background: transparent;
+    border-color: var(--red);
+  }
+}
+
+.hud-bl.low {
+  animation: hp-low 0.5s steps(1, end) infinite;
+}
+
+.hud-bl.low .hp i {
+  border-color: var(--bone);
+}
+
+@keyframes hp-low {
+  0% {
+    background: var(--black);
+    border-color: var(--bone);
+  }
+  50% {
+    background: var(--red);
+    border-color: var(--red);
+  }
+}
+
 .rival {
   position: absolute;
   top: 16px;
@@ -262,10 +412,16 @@ body,
   white-space: nowrap;
 }
 
-.online {
+.hud-br {
   position: absolute;
   right: 16px;
   bottom: 16px;
+  display: flex;
+  gap: 8px;
+}
+
+.online,
+.sfx-label {
   padding: 2px 8px;
   border: 2px solid var(--bone);
   background: var(--black);
@@ -273,6 +429,15 @@ body,
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.3em;
+}
+
+.sfx-label {
+  color: var(--bone);
+}
+
+.sfx-label.off {
+  border-color: var(--red);
+  color: var(--red);
 }
 
 .toast {
@@ -283,9 +448,10 @@ body,
   padding: 6px 16px;
   background: var(--yellow);
   color: var(--black);
-  font-size: 40px;
+  font-size: clamp(20px, 3.6vw, 40px);
   font-weight: 900;
   letter-spacing: 0.12em;
+  white-space: nowrap;
   border: 3px solid var(--black);
   box-shadow: 6px 6px 0 var(--red);
   visibility: hidden;
@@ -375,8 +541,9 @@ body,
   pointer-events: none;
 }
 
+/* Sized so the 18-char title always fits between the ~200px-wide top HUD boxes (0.64em per char). */
 .attract-title h1 {
-  font-size: clamp(30px, 6.4vw, 96px);
+  font-size: clamp(24px, calc(8.68vw - 35px), 96px);
   font-weight: 900;
   letter-spacing: 0.04em;
   line-height: 0.95;
@@ -392,9 +559,26 @@ body,
   padding: 4px 12px;
   background: var(--yellow);
   color: var(--black);
+  max-width: calc(100vw - 400px);
   font-size: clamp(11px, 1.5vw, 20px);
   font-weight: 900;
   letter-spacing: 0.12em;
+}
+
+/* Too narrow for title and HUD side by side: drop the top HUD boxes on the attract screen only. */
+@media (max-width: 699px) {
+  .app.mode-attract .hud-tl,
+  .app.mode-attract .hud-tr {
+    display: none;
+  }
+
+  .attract-title h1 {
+    font-size: clamp(20px, 6.4vw, 44px);
+  }
+
+  .tagline {
+    max-width: 92vw;
+  }
 }
 
 .attract-menu {

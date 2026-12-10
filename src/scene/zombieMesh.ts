@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { ZombieKind } from '../game/types'
+import type { Zombie, ZombieKind } from '../game/types'
 
 export interface KindSpec {
   /** Uniform scale applied to the base body (base body is 1.7 tall). */
@@ -40,7 +40,7 @@ function lambert(color: number): THREE.MeshLambertMaterial {
   return new THREE.MeshLambertMaterial({ color, flatShading: true })
 }
 
-interface KindMats {
+export interface KindMats {
   skin: THREE.Material
   torso: THREE.Material
   legs: THREE.Material
@@ -50,7 +50,7 @@ function kindMats(k: ZombieKind): KindMats {
   return { skin: lambert(KINDS[k].skin), torso: lambert(KINDS[k].torso), legs: lambert(KINDS[k].legs) }
 }
 
-const KIND_MATS: Record<ZombieKind, KindMats> = {
+export const KIND_MATS: Record<ZombieKind, KindMats> = {
   walker: kindMats('walker'),
   sprinter: kindMats('sprinter'),
   brute: kindMats('brute'),
@@ -69,7 +69,18 @@ export interface ZombieRig {
   kind: ZombieKind
   flash: number
   flashing: boolean
+  /** Seconds since this rig was created (drives the rise-from-ground spawn). */
+  age: number
+  /** Hit recoil timer, counts down from RECOIL_TIME. */
+  recoil: number
+  /** Typo lunge timer, counts down from LUNGE_TIME. */
+  lunge: number
 }
+
+export const RECOIL_TIME = 0.15
+export const LUNGE_TIME = 0.2
+const RISE_TIME = 0.35
+const RISE_DEPTH = 1.6
 
 export function createZombie(kind: ZombieKind): ZombieRig {
   const s = KINDS[kind]
@@ -102,18 +113,45 @@ export function createZombie(kind: ZombieKind): ZombieRig {
     kind,
     flash: 0,
     flashing: false,
+    age: 0,
+    recoil: 0,
+    lunge: 0,
   }
 }
 
-/** Advance shamble animation. t is scene time in seconds. */
-export function animateZombie(rig: ZombieRig, id: number, t: number, dt: number): void {
+/**
+ * Place the rig at the zombie's logical position plus purely visual offsets
+ * (spawn rise, hit knock-back, typo lunge) and advance the shamble. t is scene time in seconds.
+ */
+export function animateZombie(rig: ZombieRig, z: Zombie, t: number, dt: number): void {
   const s = KINDS[rig.kind]
-  const p = t * 3 * s.anim + id * 1.7
+  rig.age += dt
+  if (rig.recoil > 0) rig.recoil = Math.max(0, rig.recoil - dt)
+  if (rig.lunge > 0) rig.lunge = Math.max(0, rig.lunge - dt)
+
+  // Spawn: rise out of the ground, easing out.
+  const r = Math.min(1, rig.age / RISE_TIME)
+  const riseY = -RISE_DEPTH * (1 - r) * (1 - r)
+
+  // Hit recoil: kick to 1, spring through a small overshoot, settle at 0.
+  const k = rig.recoil / RECOIL_TIME
+  const recoil = k * Math.cos((1 - k) * Math.PI * 1.5)
+  // Typo lunge: smooth 0 -> 1 -> 0.
+  const lunge = Math.sin((rig.lunge / LUNGE_TIME) * Math.PI)
+
+  // Knock-back is -Z (away from camera), lunge is +Z (toward camera).
+  rig.root.position.set(z.x, riseY, z.z - 0.12 * recoil + 0.12 * lunge)
+  // Positive rotation.x tips the head toward the camera; recoil tilts it back.
+  rig.body.rotation.x = s.lean - 0.35 * recoil + 0.4 * lunge
+
+  const p = t * 3 * s.anim + z.id * 1.7
   rig.body.position.y = Math.abs(Math.sin(p)) * 0.06 * s.scale
   rig.body.rotation.z = Math.sin(p * 0.5) * 0.09
   const swing = Math.sin(p) * 0.3
-  rig.armL.rotation.x = -Math.PI / 2 + swing
-  rig.armR.rotation.x = -Math.PI / 2 - swing
+  // More negative rotation.x raises the arms from straight-forward toward up.
+  const armsUp = 0.8 * lunge
+  rig.armL.rotation.x = -Math.PI / 2 + swing - armsUp
+  rig.armR.rotation.x = -Math.PI / 2 - swing - armsUp
 
   if (rig.flash > 0) rig.flash -= dt
   const want = rig.flash > 0

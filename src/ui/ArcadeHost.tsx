@@ -29,6 +29,7 @@ export function ArcadeHost(props: { game: GameApi; onExit: () => void }): JSX.El
   const [qrHidden, setQrHidden] = useState(false)
   const scoreRefs = useRef<(HTMLSpanElement | null)[]>([null, null])
   const streakRefs = useRef<(HTMLSpanElement | null)[]>([null, null])
+  const stripRefs = useRef<(HTMLDivElement | null)[]>([null, null])
   const overRef = useRef<HTMLDivElement>(null)
   const overScoresRef = useRef<HTMLDivElement>(null)
 
@@ -81,7 +82,17 @@ export function ArcadeHost(props: { game: GameApi; onExit: () => void }): JSX.El
 
     const off = game.on((e) => {
       switch (e.type) {
-        case 'kill':
+        case 'kill': {
+          const strip = stripRefs.current[e.player]
+          if (strip) {
+            strip.classList.remove('arc-punch')
+            void strip.offsetWidth // restart the CSS animation
+            strip.classList.add('arc-punch')
+          }
+          haptic(e.player, e.type)
+          syncAll()
+          break
+        }
         case 'typo':
           haptic(e.player, e.type)
           syncAll()
@@ -201,7 +212,13 @@ export function ArcadeHost(props: { game: GameApi; onExit: () => void }): JSX.El
 
       <div className="arc-strips">
         {([0, 1] as const).map((i) => (
-          <div key={i} className={`arc-strip arc-p${i + 1}`}>
+          <div
+            key={i}
+            className={`arc-strip arc-p${i + 1}`}
+            ref={(el) => {
+              stripRefs.current[i] = el
+            }}
+          >
             <span className="arc-strip-name">{SEAT_NAMES[i]}</span>
             {seated[i] ? (
               <>

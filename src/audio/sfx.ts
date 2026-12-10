@@ -7,9 +7,10 @@ import type { ZombieKind } from '../game/types'
 let ctx: AudioContext | null = null
 let master: GainNode | null = null
 let noiseBuffer: AudioBuffer | null = null
+let muted = false
 
 function audio(): { ac: AudioContext; out: GainNode } | null {
-  if (typeof window === 'undefined') return null
+  if (typeof window === 'undefined' || muted) return null
   if (!ctx) {
     const Ctor: typeof AudioContext | undefined =
       window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
@@ -20,7 +21,7 @@ function audio(): { ac: AudioContext; out: GainNode } | null {
       return null
     }
     master = ctx.createGain()
-    master.gain.value = 0.45
+    master.gain.value = 0.5
     master.connect(ctx.destination)
   }
   if (ctx.state === 'suspended') void ctx.resume()
@@ -88,6 +89,44 @@ function noise(o: NoiseOpts): void {
 }
 
 export const sfx = {
+  isMuted(): boolean {
+    return muted
+  },
+
+  /** Flip mute. Muted calls return before touching the AudioContext. Returns the new muted state. */
+  toggleMute(): boolean {
+    muted = !muted
+    return muted
+  },
+
+  /** Wet low thud plus a short downward growl: a zombie got its teeth in. */
+  bite(): void {
+    tone({ type: 'sine', freq: 110, freqEnd: 38, dur: 0.28, gain: 0.85 })
+    noise({ dur: 0.18, gain: 0.55, filter: 'lowpass', freq: 700, freqEnd: 120 })
+    tone({ type: 'sawtooth', freq: 190, freqEnd: 70, dur: 0.32, gain: 0.18, at: 0.04 })
+    tone({ type: 'square', freq: 196, freqEnd: 74, dur: 0.32, gain: 0.08, at: 0.05 })
+  },
+
+  /** Short rising arpeggio; more notes at higher streaks (2 at x5, capped at 5). */
+  streak(n: number): void {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5]
+    const count = Math.min(notes.length, 1 + Math.floor(Math.max(n, 5) / 5))
+    for (let i = 0; i < count; i++) {
+      tone({ type: 'square', freq: notes[i], dur: 0.07, gain: 0.12, at: i * 0.055 })
+    }
+  },
+
+  /** Tiny high blip when a new zombie is locked. */
+  lock(): void {
+    tone({ type: 'square', freq: 1760, freqEnd: 2093, dur: 0.035, gain: 0.07 })
+  },
+
+  /** Two-note coin-insert chirp. */
+  start(): void {
+    tone({ type: 'square', freq: 987.77, dur: 0.08, gain: 0.16 })
+    tone({ type: 'square', freq: 1318.5, dur: 0.32, gain: 0.16, at: 0.08 })
+  },
+
   /** Crisp mechanical click; pitch climbs with the streak (capped). */
   keyClick(streak: number): void {
     const step = Math.min(Math.max(streak, 0), 24)

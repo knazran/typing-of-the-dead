@@ -78,6 +78,26 @@
   color: #e8e6d9;
 }
 
+.arc-hint {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  color: var(--arc-accent);
+}
+
+/* Kill punch on a host strip; same timing as the HUD streak punch in styles.css. */
+.arc-strip.arc-punch {
+  animation: arc-punch 0.24s steps(3, end);
+}
+@keyframes arc-punch {
+  0% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 .arc-msg {
   font-size: 18px;
   font-weight: 800;

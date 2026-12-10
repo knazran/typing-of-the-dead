@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { isSupabaseConfigured } from '../supabase/client'
 import { submitScore, type ScoreMode } from '../supabase/db'
 import './panels.css'
@@ -37,6 +37,13 @@ export function ScoreEntry(props: {
   const [initials, setInitials] = useState(loadInitials)
   const [status, setStatus] = useState<Status>('idle')
   const submitted = useRef(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  // Focus late: the last frantic keystrokes of a run must not land in the initials box.
+  useEffect(() => {
+    const t = setTimeout(() => inputRef.current?.focus(), 700)
+    return () => clearTimeout(t)
+  }, [])
 
   if (!isSupabaseConfigured) {
     return (
@@ -86,7 +93,7 @@ export function ScoreEntry(props: {
           className="pnl-input pnl-initials"
           value={initials}
           maxLength={3}
-          autoFocus
+          ref={inputRef}
           spellCheck={false}
           autoComplete="off"
           disabled={status === 'saving'}

@@ -3,7 +3,7 @@ import type { MouseEvent } from 'react'
 import { createGame } from '../game/Game'
 import { AlleyScene } from '../scene/AlleyScene'
 import { BITE_Z, MAX_HP, SPAWN_Z } from '../game/types'
-import type { GameApi, GameEvent, GameMode, GameState, SceneApi } from '../game/types'
+import type { GameApi, GameEvent, GameMode, GameState, PlayerIndex, SceneApi } from '../game/types'
 import { getOrCreatePlayerId, isSupabaseConfigured } from '../supabase/client'
 import {
   generateRoomCode,
@@ -31,6 +31,34 @@ interface RunStats {
 interface TagEntry {
   el: HTMLDivElement
   typed: number
+  /** Last projected anchor while visible, for the kill score pop. */
+  x?: number
+  y?: number
+}
+
+const MAX_POPS = 8
+
+/** Restart a one-shot CSS animation class on an element. */
+function restartClass(el: Element | null | undefined, cls: string) {
+  if (!el) return
+  el.classList.remove(cls)
+  void (el as HTMLElement).offsetWidth
+  el.classList.add(cls)
+}
+
+function streakCallout(n: number): string {
+  if (n >= 25) return 'UNKILLABLE PROCESS'
+  if (n >= 20) return '10X DEVELOPER'
+  if (n >= 15) return 'SHIPPING IT'
+  if (n >= 10) return 'CLEAN CODE'
+  return 'NICE'
+}
+
+function multTier(mult: number): string {
+  if (mult >= 5) return 'x5'
+  if (mult >= 3) return 'x3'
+  if (mult === 2) return 'x2'
+  return 'x1'
 }
 
 type Versus =
@@ -61,6 +89,7 @@ export function App() {
   const [offline, setOffline] = useState(false)
   const [copied, setCopied] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
+  const [muted, setMuted] = useState(sfx.isMuted())
   // Arcade TV Mode: phones type, this screen hosts. ArcadeHost drives the game while it is mounted.
   const [arcade, setArcadeState] = useState(false)
   const arcadeRef = useRef(false)
@@ -134,6 +163,11 @@ export function App() {
     setOver(null)
   }
 
+  const startSolo = () => {
+    sfx.start()
+    startMode('solo')
+  }
+
   const paintRival = (p: OpponentProgress | null) => {
     const fill = rivalFillRef.current
     const text = rivalTextRef.current
@@ -151,6 +185,7 @@ export function App() {
 
   const startVersusRun = (code: string) => {
     rivalRef.current = null
+    sfx.start()
     startMode('versus')
     setVersus({ phase: 'playing', code })
     paintRival(null)
@@ -298,31 +333,76 @@ export function App() {
       later(() => root.classList.remove(cls), ms)
     }
 
+    const tags = new Map<number, TagEntry>()
+    const seen = new Set<number>()
+    const hpBlocks = Array.from(hpRef.current!.children) as HTMLElement[]
+
+    // Score pops: a fixed pool, reused round-robin, so at most MAX_POPS are ever live.
+    const pops: HTMLDivElement[] = []
+    for (let i = 0; i < MAX_POPS; i++) {
+      const el = document.createElement('div')
+      el.className = 'pop'
+      tagLayer.appendChild(el)
+      pops.push(el)
+    }
+    let nextPop = 0
+    const spawnPop = (x: number, y: number, points: number, player: PlayerIndex) => {
+      const el = pops[nextPop]
+      nextPop = (nextPop + 1) % MAX_POPS
+      el.textContent = `+${points}`
+      el.style.left = `${x.toFixed(1)}px`
+      el.style.top = `${y.toFixed(1)}px`
+      el.classList.toggle('p2', player === 1)
+      restartClass(el, 'show')
+    }
+    const scoreOf = (player: PlayerIndex) => (player === 0 ? game.state.score : (game.state.p2?.score ?? 0))
+    const prevScore = [0, 0]
+
     let attractRestart = false
     const offScene = game.on((e) => scene.handleEvent(e))
     const offUi = game.on((e: GameEvent) => {
       const m = game.state.mode
       const live = m !== 'attract'
       const versusLive = m === 'versus' && versusRef.current.phase === 'playing'
+      // Score delta since the previous event; on a kill that is the kill bonus (the last hit already counted).
+      const points = e.type === 'kill' ? scoreOf(e.player) - prevScore[e.player] : 0
+      prevScore[0] = scoreOf(0)
+      prevScore[1] = scoreOf(1)
 
       if (e.type === 'hit') {
+        const el = tags.get(e.zombie.id)?.el
+        el?.classList.remove('shake')
+        restartClass(el, 'punch')
         if (live) {
           hitsRef.current += 1
           sfx.keyClick(game.state.streak)
+          if (e.zombie.typed === 1) sfx.lock()
         }
       } else if (e.type === 'kill') {
+        const entry = tags.get(e.zombie.id)
+        if (entry && entry.x !== undefined && entry.y !== undefined && points > 0) {
+          spawnPop(entry.x, entry.y, points, e.player)
+        }
         if (live) sfx.zombieKill(e.zombie.kind)
       } else if (e.type === 'typo') {
+        const lockedId = e.player === 0 ? game.state.targetId : (game.state.p2?.targetId ?? null)
+        const el = lockedId === null ? undefined : tags.get(lockedId)?.el
+        el?.classList.remove('punch')
+        restartClass(el, 'shake')
         flash('fx-typo', 120)
         if (live) sfx.typo()
       } else if (e.type === 'bite') {
         flash('fx-bite', 260)
+        restartClass(hpBlocks[game.state.hp], 'lost')
+        if (live) sfx.bite()
       } else if (e.type === 'streak') {
+        if (e.player === 0) restartClass(streakRef.current?.parentElement, 'punch')
+        if (live) sfx.streak(e.streak)
         if (versusLive) {
           roomRef.current?.sendAttack(e.streak % 10 === 0 ? 'brute' : 'sprinter', 1)
           toast('ATTACK SENT')
         } else {
-          toast(`STREAK x${e.streak}`)
+          toast(`${streakCallout(e.streak)} x${e.streak}`)
         }
       } else if (e.type === 'gameover') {
         if (!live) {
@@ -344,8 +424,6 @@ export function App() {
     window.addEventListener('resize', onResize)
     onResize()
 
-    const tags = new Map<number, TagEntry>()
-    const seen = new Set<number>()
     const updateTags = (state: GameState) => {
       seen.clear()
       for (const z of state.zombies) {
@@ -354,6 +432,11 @@ export function App() {
         if (!entry) {
           const el = document.createElement('div')
           el.className = 'tag'
+          // Drop the one-shot classes once they finish so the danger blink animation comes back.
+          el.addEventListener('animationend', (ev) => {
+            if (ev.animationName === 'tag-punch') el.classList.remove('punch')
+            if (ev.animationName === 'tag-shake') el.classList.remove('shake')
+          })
           tagLayer.appendChild(el)
           entry = { el, typed: -1 }
           tags.set(z.id, entry)
@@ -370,8 +453,13 @@ export function App() {
           continue
         }
         el.style.display = ''
+        entry.x = a.x
+        entry.y = a.y
         const s = 0.6 + 0.55 * Math.min(1, Math.max(0, a.proximity))
-        el.style.transform = `translate(-50%, -100%) translate(${a.x.toFixed(1)}px, ${a.y.toFixed(1)}px) scale(${s.toFixed(3)})`
+        // Position and size use the individual translate/scale properties so the CSS punch/shake
+        // animations can own `transform` without fighting this per-frame write.
+        el.style.translate = `calc(${a.x.toFixed(1)}px - 50%) calc(${a.y.toFixed(1)}px - 100%)`
+        el.style.scale = s.toFixed(3)
         el.style.zIndex = String(Math.round(a.proximity * 1000))
         el.classList.toggle('locked', z.id === state.targetId)
         el.classList.toggle('locked-p2', z.id === state.p2?.targetId)
@@ -385,14 +473,27 @@ export function App() {
       }
     }
 
-    const hpBlocks = Array.from(hpRef.current!.children) as HTMLElement[]
-    const updateHud = (s: GameState) => {
-      scoreRef.current!.textContent = pad(s.score, 6)
+    const hpBox = hpRef.current!.parentElement!
+    let shownScore = 0
+    let lastTier = ''
+    const updateHud = (s: GameState, dt: number) => {
+      // Displayed score eases toward the real one (~98% in 200ms); resets snap down.
+      if (s.score < shownScore) shownScore = s.score
+      else shownScore += (s.score - shownScore) * (1 - Math.exp(-dt / 0.05))
+      if (s.score - shownScore < 0.5) shownScore = s.score
+      scoreRef.current!.textContent = pad(Math.round(shownScore), 6)
       waveRef.current!.textContent = pad(s.wave, 2)
       streakRef.current!.textContent = pad(s.streak, 3)
-      multRef.current!.textContent = `x${1 + Math.floor(s.streak / 5)}`
+      const mult = 1 + Math.floor(s.streak / 5)
+      multRef.current!.textContent = `x${mult}`
+      const tier = multTier(mult)
+      if (tier !== lastTier) {
+        lastTier = tier
+        multRef.current!.dataset.tier = tier
+      }
       bestRef.current!.textContent = pad(s.bestStreak, 3)
       for (let i = 0; i < hpBlocks.length; i++) hpBlocks[i].classList.toggle('on', i < s.hp)
+      hpBox.classList.toggle('low', s.hp <= 2)
     }
 
     let raf = 0
@@ -410,7 +511,7 @@ export function App() {
       scene.sync(game.state, dt)
       scene.render()
       updateTags(game.state)
-      updateHud(game.state)
+      updateHud(game.state, dt)
       raf = requestAnimationFrame(frame)
     }
     raf = requestAnimationFrame(frame)
@@ -426,6 +527,7 @@ export function App() {
       canvas.remove()
       for (const entry of tags.values()) entry.el.remove()
       tags.clear()
+      for (const el of pops) el.remove()
       root.classList.remove('fx-typo', 'fx-bite')
       gameRef.current = null
     }
@@ -477,14 +579,20 @@ export function App() {
         }
       }
 
+      // M mutes, but only on screens where nobody is typing words (M is a letter players type).
+      const isMute = e.key === 'm' || e.key === 'M'
+      const toggleMute = () => setMuted(sfx.toggleMute())
+
       if (arcadeRef.current) {
         if (e.key === 'Escape') exitArcade()
+        else if (isMute) toggleMute()
         return
       }
 
       const v = versusRef.current
       if (v.phase !== 'idle') {
         if (e.key === 'Escape') leaveVersus()
+        else if (isMute && (v.phase === 'lobby' || v.phase === 'result')) toggleMute()
         else if (v.phase === 'result' && e.key === 'Enter') {
           e.preventDefault()
           rematch()
@@ -500,16 +608,16 @@ export function App() {
       if (m === 'attract') {
         if (e.key === 'Enter' || e.key === '1') {
           e.preventDefault()
-          startMode('solo')
-        }
+          startSolo()
+        } else if (isMute) toggleMute()
         return
       }
       if (m === 'solo') {
         if (overRef.current) {
           if (e.key === 'Enter') {
             e.preventDefault()
-            startMode('solo')
-          }
+            startSolo()
+          } else if (isMute) toggleMute()
           return
         }
         typeKey()
@@ -540,7 +648,10 @@ export function App() {
   const onAttract = mode === 'attract' && !arcade && (versus.phase === 'idle' || versus.phase === 'lobby')
 
   return (
-    <div ref={rootRef} className={`app mode-${mode}${arcade ? ' arcade' : ''}`}>
+    <div
+      ref={rootRef}
+      className={`app mode-${mode}${arcade ? ' arcade' : ''}${(mode === 'solo' && over) || versus.phase === 'result' ? ' is-over' : ''}`}
+    >
       <div ref={stageRef} className="stage" />
       <div ref={tagsRef} className="tags" />
       <div className="flash" />
@@ -562,7 +673,7 @@ export function App() {
           <div className="stat right">
             <span className="label">STREAK</span>
             <span className="value big">
-              <span ref={streakRef}>000</span> <span ref={multRef} className="mult">x1</span>
+              <span ref={streakRef}>000</span> <span ref={multRef} className="mult" data-tier="x1">x1</span>
             </span>
           </div>
           <div className="stat right">
@@ -592,7 +703,10 @@ export function App() {
           </div>
         </div>
 
-        {isSupabaseConfigured && online > 0 && <div className="online">ONLINE {pad(online, 2)}</div>}
+        <div className="hud-br">
+          <span className={`sfx-label${muted ? ' off' : ''}`}>{muted ? 'SFX OFF' : 'SFX ON'}</span>
+          {isSupabaseConfigured && online > 0 && <span className="online">ONLINE {pad(online, 2)}</span>}
+        </div>
 
         <div ref={toastRef} className="toast" />
       </div>
@@ -623,7 +737,7 @@ export function App() {
       {mode === 'attract' && !arcade && versus.phase === 'idle' && (
         <div className="attract-menu">
           <div className="buttons">
-            <button className="arcade-btn" onClick={blurAnd(() => startMode('solo'))}>
+            <button className="arcade-btn" onClick={blurAnd(startSolo)}>
               [ SOLO HORDE ]
             </button>
             <button className="arcade-btn" onClick={blurAnd(openVersus)}>
@@ -690,7 +804,7 @@ export function App() {
                 />
               </div>
               <div className="buttons">
-                <button className="arcade-btn" onClick={blurAnd(() => startMode('solo'))}>
+                <button className="arcade-btn" onClick={blurAnd(startSolo)}>
                   [ RETRY ]
                 </button>
                 <button className="arcade-btn" onClick={blurAnd(() => startMode('attract'))}>
