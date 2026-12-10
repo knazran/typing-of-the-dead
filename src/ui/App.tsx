@@ -18,6 +18,7 @@ import { Leaderboard } from './Leaderboard'
 import { ScoreEntry } from './ScoreEntry'
 import { CursePanel } from './CursePanel'
 import { ArcadeHost } from './ArcadeHost'
+import { publicOrigin } from './publicOrigin'
 
 interface RunStats {
   id: number
@@ -43,7 +44,7 @@ const pad = (n: number, len: number) => String(Math.floor(n)).padStart(len, '0')
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n))
 const COUNTDOWN_MS = 700
 
-const roomLink = (code: string) => `${location.origin}${location.pathname}?room=${code}`
+const roomLink = (code: string) => `${publicOrigin()}${location.pathname}?room=${code}`
 
 /** Nearest zombie's progress down the alley, 0 (clear) .. 1 (at the player). */
 function dangerOf(s: GameState): number {

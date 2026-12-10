@@ -23,7 +23,8 @@ create table if not exists public.custom_phrases (
   id              uuid primary key default gen_random_uuid(),
   phrase          text not null unique
                     check (phrase = btrim(phrase))
-                    check (phrase ~ '^[A-Z ]{4,28}$'),
+                    check (phrase ~ '^[A-Z0-9 .,!?''-]{4,28}$'),
+  tier            text not null check (tier in ('normal', 'sprinter', 'brute')),
   author_initials text not null check (author_initials ~ '^[A-Z0-9]{3}$'),
   created_at      timestamptz not null default now()
 );
@@ -78,11 +79,12 @@ insert into public.arcade_scores (id, initials, score, wpm, max_streak, mode) va
   ('00000000-0000-4000-8000-000000000005', 'NUL', 9050,   61, 12, 'versus')
 on conflict (id) do nothing;
 
-insert into public.custom_phrases (phrase, author_initials) values
-  ('BRAINS DOT EXE',        'ZMB'),
-  ('SUDO RUN',              'DEV'),
-  ('NULL BRAIN',            'NUL'),
-  ('GIT PUSH FORCE',        'DEV'),
-  ('HAVE YOU TRIED RLS',    'SUP'),
-  ('IT WORKED IN STAGING',  'RLS')
+-- tier is a length label only: <= 9 sprinter, <= 15 normal, > 15 brute. The game engine ignores it.
+insert into public.custom_phrases (phrase, tier, author_initials) values
+  ('BRAINS.EXE',               'normal',   'ZMB'),
+  ('SUDO RUN',                 'sprinter', 'DEV'),
+  ('404 BRAIN',                'sprinter', 'NUL'),
+  ('GIT PUSH --FORCE',         'brute',    'DEV'),
+  ('HAVE YOU TRIED RLS?',      'brute',    'SUP'),
+  ('IT WORKED IN STAGING',     'brute',    'RLS')
 on conflict (phrase) do nothing;

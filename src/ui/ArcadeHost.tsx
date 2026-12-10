@@ -5,6 +5,7 @@ import type { GameApi, PlayerIndex, PlayerState } from '../game/types'
 import { getOrCreatePlayerId, isSupabaseConfigured } from '../supabase/client'
 import { generateRoomCode, joinArcadeAsHost, type ArcadeHapticKind, type ArcadeHostLink } from '../supabase/realtime'
 import './arcade.css'
+import { publicOrigin } from './publicOrigin'
 
 const SEAT_NAMES = ['P1', 'P2'] as const
 const SEAT_COLORS = ['#5dff4f', '#35e0ff'] as const
@@ -21,6 +22,7 @@ function pad6(n: number): string {
 export function ArcadeHost(props: { game: GameApi; onExit: () => void }): JSX.Element {
   const { game, onExit } = props
   const [roomCode] = useState(generateRoomCode)
+  const controllerUrl = `${publicOrigin()}/?controller=${roomCode}`
   const [qr, setQr] = useState<string | null>(null)
   const [seated, setSeated] = useState<[boolean, boolean]>([false, false])
   const [everJoined, setEverJoined] = useState(false)
@@ -32,8 +34,7 @@ export function ArcadeHost(props: { game: GameApi; onExit: () => void }): JSX.El
 
   useEffect(() => {
     let cancelled = false
-    const url = `${window.location.origin}/?controller=${roomCode}`
-    void toDataURL(url, { margin: 1, scale: 6 }).then((data) => {
+    void toDataURL(controllerUrl, { margin: 1, scale: 6 }).then((data) => {
       if (!cancelled) setQr(data)
     })
     return () => {
@@ -183,6 +184,7 @@ export function ArcadeHost(props: { game: GameApi; onExit: () => void }): JSX.El
           {!qrHidden && qr && <img className="arc-qr" src={qr} width={qrSize} height={qrSize} alt="Controller QR code" />}
           <div className="arc-room">ROOM {roomCode}</div>
           {!qrHidden && <div className="arc-scan">SCAN TO PLAY</div>}
+          {!qrHidden && <div className="arc-url">{controllerUrl.replace(/^https?:\/\//, '')}</div>}
           <button type="button" className="arc-toggle" onClick={() => setQrHidden((h) => !h)}>
             {qrHidden ? '[ SHOW QR ]' : '[ HIDE QR ]'}
           </button>

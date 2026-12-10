@@ -112,6 +112,8 @@ export async function submitCustomPhrase(
   try {
     const { error } = await supabase.from('custom_phrases').insert({
       phrase: clean,
+      // Required by the table. A length label only; the engine picks pools itself.
+      tier: clean.length <= 9 ? 'sprinter' : clean.length <= 15 ? 'normal' : 'brute',
       author_initials: sanitizeInitials(authorInitials),
     })
     if (error) {

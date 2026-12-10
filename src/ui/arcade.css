@@ -321,3 +321,16 @@
   margin-top: 10px;
   font-size: 18px;
 }
+
+/* The controller link in plain text, for phones that will not scan. Case kept: the URL is typed as shown. */
+.arc-url {
+  max-width: 220px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: #e8e6d9;
+  overflow-wrap: anywhere;
+  text-align: center;
+  user-select: text;
+}
