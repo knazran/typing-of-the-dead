@@ -1,4 +1,4 @@
--- Segfault Alley: Supabase schema.
+-- QWERTY OF THE DEAD: Supabase schema.
 -- Idempotent: safe to paste into the SQL Editor and re-run.
 -- Realtime presence + broadcast (versus rooms, online count) need no tables.
 
@@ -72,19 +72,22 @@ create policy "custom_phrases_insert_anon"
 -- ---------------------------------------------------------------------------
 
 insert into public.arcade_scores (id, initials, score, wpm, max_streak, mode) values
-  ('00000000-0000-4000-8000-000000000001', 'SUP', 48200, 112, 64, 'solo'),
-  ('00000000-0000-4000-8000-000000000002', 'DEV', 35750,  96, 41, 'versus'),
-  ('00000000-0000-4000-8000-000000000003', 'ZMB', 27300,  88, 33, 'solo'),
-  ('00000000-0000-4000-8000-000000000004', 'RLS', 18900,  74, 22, 'solo'),
-  ('00000000-0000-4000-8000-000000000005', 'NUL', 9050,   61, 12, 'versus')
-on conflict (id) do nothing;
+  ('00000000-0000-4000-8000-000000000001', 'ACE', 48200, 112, 64, 'solo'),
+  ('00000000-0000-4000-8000-000000000002', 'MAX', 35750,  96, 41, 'versus'),
+  ('00000000-0000-4000-8000-000000000003', 'ZED', 27300,  88, 33, 'solo'),
+  ('00000000-0000-4000-8000-000000000004', 'KAI', 18900,  74, 22, 'solo'),
+  ('00000000-0000-4000-8000-000000000005', 'JOE', 9050,   61, 12, 'versus')
+on conflict (id) do update set initials = excluded.initials;
 
 -- tier is a length label only: <= 9 sprinter, <= 15 normal, > 15 brute. The game engine ignores it.
+delete from public.custom_phrases
+  where phrase in ('BRAINS.EXE', 'SUDO RUN', '404 BRAIN', 'GIT PUSH --FORCE', 'HAVE YOU TRIED RLS?', 'IT WORKED IN STAGING');
+
 insert into public.custom_phrases (phrase, tier, author_initials) values
-  ('BRAINS.EXE',               'normal',   'ZMB'),
-  ('SUDO RUN',                 'sprinter', 'DEV'),
-  ('404 BRAIN',                'sprinter', 'NUL'),
-  ('GIT PUSH --FORCE',         'brute',    'DEV'),
-  ('HAVE YOU TRIED RLS?',      'brute',    'SUP'),
-  ('IT WORKED IN STAGING',     'brute',    'RLS')
+  ('LUKEWARM MILK',            'normal',   'ZED'),
+  ('WET SOCK',                 'sprinter', 'MAX'),
+  ('BITE ME',                  'sprinter', 'JOE'),
+  ('I LEFT THE STOVE ON',      'brute',    'MAX'),
+  ('DO NOT EAT MY SHOES',      'brute',    'ACE'),
+  ('SIR THIS IS A WENDYS',     'brute',    'KAI')
 on conflict (phrase) do nothing;

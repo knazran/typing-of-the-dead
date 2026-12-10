@@ -72,6 +72,8 @@ export type GameEvent =
   | { type: 'bite'; zombie: Zombie }
   /** Streak crossed a multiple of 5. Phase 2 turns this into a versus attack. */
   | { type: 'streak'; streak: number; player: PlayerIndex }
+  /** Arcade mode only: the engine auto-locked this player onto the closest unclaimed zombie. */
+  | { type: 'lock'; zombie: Zombie; player: PlayerIndex }
   | { type: 'gameover' }
 
 export interface GameApi {

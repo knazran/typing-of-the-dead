@@ -142,6 +142,7 @@ export class Game implements GameApi {
     if (s.over) return
     this.tickSpawner(dt)
     if (s.mode === 'attract') this.tickAi(dt)
+    if (s.mode === 'arcade') this.autoLock()
   }
 
   typeChar(ch: string, player: PlayerIndex = 0): void {
@@ -195,6 +196,26 @@ export class Game implements GameApi {
   }
 
   // --- internals ---
+
+  /**
+   * Phones cannot see the alley well enough to pick a word, so in arcade mode each player
+   * without a target is locked onto the closest zombie nobody has claimed. P1 picks first.
+   */
+  private autoLock(): void {
+    const s = this.state
+    for (const i of [0, 1] as const) {
+      const p = this.player(i)
+      if (!p || this.target(i)) continue
+      const claimed = this.players().map((q) => q.targetId)
+      let best: Zombie | undefined
+      for (const z of s.zombies) {
+        if (!claimed.includes(z.id) && (!best || z.z > best.z)) best = z
+      }
+      if (!best) continue
+      p.targetId = best.id
+      this.emit({ type: 'lock', zombie: best, player: i })
+    }
+  }
 
   private emit(e: GameEvent): void {
     for (const l of this.listeners) l(e)

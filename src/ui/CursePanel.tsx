@@ -65,7 +65,7 @@ export function CursePanel({ onCurse }: { onCurse: (phrase: string) => void }) {
           className="pnl-input"
           value={phrase}
           maxLength={PHRASE_MAX_LENGTH}
-          placeholder="TYPE A PHRASE"
+          placeholder="LUKEWARM MILK"
           spellCheck={false}
           autoComplete="off"
           onChange={(e) => setPhrase(filterPhrase(e.target.value))}

@@ -334,3 +334,16 @@
   text-align: center;
   user-select: text;
 }
+
+.arc-brand {
+  padding: 8px 12px 6px;
+  background: var(--arc-accent);
+  color: #000;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

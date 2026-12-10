@@ -103,11 +103,12 @@ export function PhoneController(props: { roomCode: string }): JSX.Element {
       </div>
     )
   } else {
-    center = <div className="arc-msg">TYPE ANY ZOMBIE WORD ON SCREEN</div>
+    center = <div className="arc-msg">TYPE ANY ZOMBIE ON SCREEN</div>
   }
 
   return (
     <div className={`arc-phone ${accent}`}>
+      <div className="arc-brand">QWERTY OF THE DEAD // CONTROLLER</div>
       <div className="arc-topbar">
         <span className={`arc-status ${status === 'lost' ? 'arc-lost' : ''}`}>{statusText}</span>
         <span className="arc-score">{String(sync?.score ?? 0).padStart(6, '0')}</span>

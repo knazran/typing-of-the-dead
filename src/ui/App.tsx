@@ -602,8 +602,8 @@ export function App() {
       {mode === 'attract' && !arcade && versus.phase !== 'countdown' && (
         <>
           <div className="attract-title">
-            <h1>SEGFAULT ALLEY</h1>
-            <p className="tagline">TYPE OR BE DEPRECATED</p>
+            <h1>QWERTY OF THE DEAD</h1>
+            <p className="tagline">TYPE FAST. KEEP YOUR STREAK. SURVIVE THE ALLEY.</p>
           </div>
           <div className="demo-label">DEMO PLAY</div>
         </>
@@ -634,7 +634,7 @@ export function App() {
             </button>
           </div>
           {offline ? (
-            <p className="notice">VERSUS OFFLINE — SET SUPABASE ENV</p>
+            <p className="notice">VERSUS OFFLINE</p>
           ) : (
             <p className="press blink">PRESS ENTER</p>
           )}
@@ -668,7 +668,7 @@ export function App() {
         <div className="gameover">
           <div className="over-cols">
             <div className="over-main">
-              <h2>CONNECTION TERMINATED</h2>
+              <h2>YOU GOT EATEN</h2>
               <dl>
                 <dt>SCORE</dt>
                 <dd>{pad(over.score, 6)}</dd>
@@ -710,7 +710,7 @@ export function App() {
         <div className={`gameover ${versus.won ? 'won' : ''}`}>
           <div className="over-cols">
             <div className="over-main">
-              <h2>{versus.won ? 'RIVAL DEPRECATED — YOU WIN' : 'YOU WERE DEPRECATED'}</h2>
+              <h2>{versus.won ? 'RIVAL DEVOURED — YOU WIN' : 'YOU GOT EATEN'}</h2>
               <dl>
                 <dt>YOU</dt>
                 <dd>{pad(over.score, 6)}</dd>

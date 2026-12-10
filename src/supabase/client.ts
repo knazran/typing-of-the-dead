@@ -9,7 +9,7 @@ export const isSupabaseConfigured: boolean = Boolean(url && key)
 export const supabase: SupabaseClient | null =
   url && key ? createClient(url, key, { auth: { persistSession: false } }) : null
 
-const PLAYER_ID_KEY = 'segfault-alley:player-id'
+const PLAYER_ID_KEY = 'qwerty-of-the-dead:player-id'
 let memoryPlayerId: string | null = null
 
 function randomId(): string {

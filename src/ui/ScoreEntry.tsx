@@ -3,7 +3,7 @@ import { isSupabaseConfigured } from '../supabase/client'
 import { submitScore, type ScoreMode } from '../supabase/db'
 import './panels.css'
 
-export const INITIALS_KEY = 'segfault-alley:initials'
+export const INITIALS_KEY = 'qwerty-of-the-dead:initials'
 
 export function filterInitials(raw: string): string {
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3)

@@ -87,6 +87,7 @@ export function ArcadeHost(props: { game: GameApi; onExit: () => void }): JSX.El
           syncAll()
           break
         case 'hit':
+        case 'lock':
         case 'bite':
         case 'gameover':
           syncAll()
@@ -190,7 +191,7 @@ export function ArcadeHost(props: { game: GameApi; onExit: () => void }): JSX.El
           </button>
         </div>
       ) : (
-        <div className="arc-offline">ARCADE OFFLINE — SET SUPABASE ENV</div>
+        <div className="arc-offline">ARCADE OFFLINE</div>
       )}
 
       <div className="arc-over" ref={overRef} style={{ display: 'none' }}>

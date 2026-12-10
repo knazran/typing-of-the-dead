@@ -376,7 +376,7 @@ body,
 }
 
 .attract-title h1 {
-  font-size: clamp(40px, 9vw, 120px);
+  font-size: clamp(30px, 6.4vw, 96px);
   font-weight: 900;
   letter-spacing: 0.04em;
   line-height: 0.95;
@@ -392,9 +392,9 @@ body,
   padding: 4px 12px;
   background: var(--yellow);
   color: var(--black);
-  font-size: clamp(14px, 2vw, 22px);
+  font-size: clamp(11px, 1.5vw, 20px);
   font-weight: 900;
-  letter-spacing: 0.35em;
+  letter-spacing: 0.12em;
 }
 
 .attract-menu {
