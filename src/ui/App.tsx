@@ -47,7 +47,7 @@ function restartClass(el: Element | null | undefined, cls: string) {
 }
 
 function streakCallout(n: number): string {
-  if (n >= 25) return 'UNKILLABLE PROCESS'
+  if (n >= 25) return 'TYPING STREAK'
   if (n >= 20) return '10X DEVELOPER'
   if (n >= 15) return 'SHIPPING IT'
   if (n >= 10) return 'CLEAN CODE'
