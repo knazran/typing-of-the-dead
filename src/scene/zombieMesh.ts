@@ -18,15 +18,17 @@ export interface KindSpec {
 }
 
 const BASE_HEIGHT = 1.7
+/** Traffic cone height in base-body units (sits on top of the head). */
+const CONE_H = 0.3
 
-function spec(scale: number, widthMul: number, lean: number, anim: number, skin: number, torso: number, legs: number): KindSpec {
-  return { scale, widthMul, headTopY: BASE_HEIGHT * scale, lean, anim, skin, torso, legs }
+function spec(scale: number, widthMul: number, lean: number, anim: number, skin: number, torso: number, legs: number, propH = 0): KindSpec {
+  return { scale, widthMul, headTopY: (BASE_HEIGHT + propH) * scale, lean, anim, skin, torso, legs }
 }
 
 export const KINDS: Record<ZombieKind, KindSpec> = {
   walker: spec(1, 1, 0.08, 1, 0x8fb26a, 0x4a6a9a, 0x2c2a3a),
   sprinter: spec(0.85, 0.85, 0.32, 2.2, 0xa3b87a, 0xb02a2a, 0x22222a),
-  brute: spec(1.45, 1.3, 0.05, 0.7, 0x7d8f6a, 0x6a5f78, 0x3a3344),
+  brute: spec(1.45, 1.3, 0.05, 0.7, 0x7d8f6a, 0x6a5f78, 0x3a3344, CONE_H),
 }
 
 // Shared geometry, built once. Body is 1.7 tall with origin at the feet, facing +Z.
@@ -39,6 +41,17 @@ const armGeo = new THREE.BoxGeometry(0.13, 0.62, 0.13).translate(0, -0.31, 0)
 function lambert(color: number): THREE.MeshLambertMaterial {
   return new THREE.MeshLambertMaterial({ color, flatShading: true })
 }
+
+// Silly props, shared across all zombies.
+const coneGeo = new THREE.ConeGeometry(0.11, CONE_H, 5).translate(0, CONE_H / 2, 0)
+const coneBandGeo = new THREE.CylinderGeometry(0.064, 0.082, 0.05, 5).translate(0, 0.12, 0)
+const coneMat = lambert(0xff7a1a)
+const coneBandMat = lambert(0xf4f4f4)
+const tieKnotGeo = new THREE.BoxGeometry(0.07, 0.07, 0.04)
+const tieGeo = new THREE.BoxGeometry(0.08, 0.26, 0.03)
+const tieMat = lambert(0xd01818)
+const bandGeo = new THREE.BoxGeometry(0.32, 0.07, 0.32)
+const bandMat = lambert(0xf2f2f2)
 
 export interface KindMats {
   skin: THREE.Material
@@ -102,7 +115,31 @@ export function createZombie(kind: ZombieKind): ZombieRig {
   armR.rotation.x = -Math.PI / 2
   body.add(legs, torso, head, armL, armR)
 
-  const parts = [legs, torso, head, armL, armR]
+  const parts: THREE.Mesh[] = [legs, torso, head, armL, armR]
+
+  if (kind === 'brute') {
+    const cone = new THREE.Group()
+    cone.position.set(0.02, 1.7, 0)
+    cone.rotation.z = -0.22
+    cone.rotation.x = 0.1
+    const c = new THREE.Mesh(coneGeo, coneMat)
+    const band = new THREE.Mesh(coneBandGeo, coneBandMat)
+    cone.add(c, band)
+    body.add(cone)
+    parts.push(c, band)
+  } else if (kind === 'walker') {
+    const knot = new THREE.Mesh(tieKnotGeo, tieMat)
+    knot.position.set(0, 1.36, 0.155)
+    const tie = new THREE.Mesh(tieGeo, tieMat)
+    tie.position.set(0, 1.19, 0.155)
+    body.add(knot, tie)
+    parts.push(knot, tie)
+  } else {
+    const band = new THREE.Mesh(bandGeo, bandMat)
+    band.position.set(0, 1.6, 0)
+    body.add(band)
+    parts.push(band)
+  }
   return {
     root,
     body,

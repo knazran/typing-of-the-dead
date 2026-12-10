@@ -97,9 +97,13 @@ export function ArcadeHost(props: { game: GameApi; onExit: () => void }): JSX.El
           haptic(e.player, e.type)
           syncAll()
           break
+        case 'bite':
+          haptic(0, 'bite')
+          haptic(1, 'bite')
+          syncAll()
+          break
         case 'hit':
         case 'lock':
-        case 'bite':
         case 'gameover':
           syncAll()
           break
@@ -138,6 +142,12 @@ export function ArcadeHost(props: { game: GameApi; onExit: () => void }): JSX.El
         onStart: ({ playerId }) => {
           if (seatOf(playerId) === -1) return
           if (game.state.mode !== 'arcade' || game.state.over) startRound()
+        },
+        onSkip: ({ playerId }) => {
+          const i = seatOf(playerId)
+          if (i === -1 || game.state.mode !== 'arcade' || game.state.over) return
+          game.skipTarget(i)
+          syncAll()
         },
         onPresence: (phoneIds) => {
           // Only free a seat once that phone has been seen in presence, so a join that races its own track() is kept.

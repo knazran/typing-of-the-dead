@@ -147,7 +147,7 @@ export function joinVersusRoom(
 // ---------------------------------------------------------------------------
 
 export type ArcadeSlot = 'P1' | 'P2' | 'SPECTATOR'
-export type ArcadeHapticKind = 'kill' | 'typo' | 'attack'
+export type ArcadeHapticKind = 'kill' | 'typo' | 'attack' | 'bite'
 export type ArcadeLinkStatus = 'connecting' | 'linked' | 'lost'
 
 /** Phone → desktop. */
@@ -161,6 +161,9 @@ export interface CtrlChar {
   char: string
 }
 export interface CtrlStart {
+  playerId: string
+}
+export interface CtrlSkip {
   playerId: string
 }
 
@@ -187,6 +190,7 @@ export interface ArcadeHostHandlers {
   onJoin: (msg: CtrlJoin) => void
   onChar: (msg: CtrlChar) => void
   onStart: (msg: CtrlStart) => void
+  onSkip: (msg: CtrlSkip) => void
   /** Phone client ids currently present on the channel (host excluded). */
   onPresence?: (phoneIds: string[]) => void
 }
@@ -209,6 +213,7 @@ export interface ArcadeControllerLink {
   sendJoin: () => void
   sendChar: (char: string) => void
   sendStart: () => void
+  sendSkip: () => void
   leave: () => void
 }
 
@@ -235,6 +240,7 @@ export function joinArcadeAsHost(
     .on('broadcast', { event: 'ctrl_join' }, ({ payload }) => handlers.onJoin(payload as CtrlJoin))
     .on('broadcast', { event: 'ctrl_char' }, ({ payload }) => handlers.onChar(payload as CtrlChar))
     .on('broadcast', { event: 'ctrl_start' }, ({ payload }) => handlers.onStart(payload as CtrlStart))
+    .on('broadcast', { event: 'ctrl_skip' }, ({ payload }) => handlers.onSkip(payload as CtrlSkip))
     .on('presence', { event: 'sync' }, () => {
       handlers.onPresence?.(Object.keys(channel.presenceState()).filter((id) => id !== hostId))
     })
@@ -261,7 +267,7 @@ export function joinArcadeAsController(
 ): ArcadeControllerLink {
   const channel = arcadeChannel(roomCode, playerId)
   if (!channel || !supabase) {
-    return { sendJoin: noop, sendChar: noop, sendStart: noop, leave: noop }
+    return { sendJoin: noop, sendChar: noop, sendStart: noop, sendSkip: noop, leave: noop }
   }
   const client = supabase
   let left = false
@@ -310,6 +316,7 @@ export function joinArcadeAsController(
     sendJoin,
     sendChar: (char) => send('ctrl_char', { playerId, char } satisfies CtrlChar),
     sendStart: () => send('ctrl_start', { playerId } satisfies CtrlStart),
+    sendSkip: () => send('ctrl_skip', { playerId } satisfies CtrlSkip),
     leave: () => {
       left = true
       stopRetry()

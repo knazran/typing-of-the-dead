@@ -90,6 +90,12 @@ export interface GameApi {
   reset(mode: GameMode, players?: 1 | 2): void
   /** Add P2 to a run already in progress. No-op when p2 exists. */
   joinP2(): void
+  /**
+   * Target bailout. Drops the player's lock and resets that zombie's typed progress to 0.
+   * In arcade mode, immediately re-locks onto the closest unclaimed zombie other than the dropped one
+   * (emitting 'lock'); if there is none, autoLock picks one up next frame.
+   */
+  skipTarget(player?: PlayerIndex): void
   /** Subscribe to events. Returns an unsubscribe function. */
   on(listener: (e: GameEvent) => void): () => void
 }

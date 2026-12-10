@@ -121,6 +121,13 @@ export const sfx = {
     tone({ type: 'square', freq: 1760, freqEnd: 2093, dur: 0.035, gain: 0.07 })
   },
 
+  /** Low lub-dub thump; intensity 0..1 scales loudness. */
+  heartbeat(intensity: number): void {
+    const g = 0.45 + 0.4 * Math.min(Math.max(intensity, 0), 1)
+    tone({ type: 'sine', freq: 60, freqEnd: 42, dur: 0.14, gain: g })
+    tone({ type: 'sine', freq: 52, freqEnd: 38, dur: 0.16, gain: g * 0.8, at: 0.17 })
+  },
+
   /** Two-note coin-insert chirp. */
   start(): void {
     tone({ type: 'square', freq: 987.77, dur: 0.08, gain: 0.16 })

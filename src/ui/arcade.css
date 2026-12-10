@@ -188,6 +188,10 @@
 .arc-flash-typo {
   background: #e0102a;
 }
+.arc-flash-bite {
+  background: #8a0014;
+  animation-duration: 0.45s;
+}
 .arc-flash-kill {
   background: var(--arc-accent);
 }
@@ -371,4 +375,25 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.arc-sp {
+  opacity: 0.35;
+  font-size: 0.6em;
+  padding: 0 0.1em;
+}
+.arc-btn-big {
+  font-size: 2rem;
+  padding: 1.2rem 2rem;
+}
+.arc-skip {
+  margin-top: 1rem;
+  background: transparent;
+  border: 1px solid currentColor;
+  color: inherit;
+  opacity: 0.55;
+  font: inherit;
+  font-size: 0.8rem;
+  padding: 0.4rem 0.9rem;
+  letter-spacing: 0.1em;
 }

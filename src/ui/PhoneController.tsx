@@ -48,7 +48,8 @@ export function PhoneController(props: { roomCode: string }): JSX.Element {
   useEffect(() => {
     let incomingTimer: ReturnType<typeof setTimeout> | undefined
     const onHaptic = (kind: ArcadeHapticKind) => {
-      if (kind === 'typo') navigator.vibrate?.([60, 30, 60])
+      if (kind === 'bite') navigator.vibrate?.([120, 40, 120])
+      else if (kind === 'typo') navigator.vibrate?.([60, 30, 60])
       else navigator.vibrate?.(25)
       if (kind === 'attack') {
         setIncoming(true)
@@ -96,6 +97,9 @@ export function PhoneController(props: { roomCode: string }): JSX.Element {
 
   const focusInput = () => inputRef.current?.focus()
   const sendStart = () => linkRef.current?.sendStart()
+  const sendSkip = () => linkRef.current?.sendSkip()
+  const glyph = (s: string) =>
+    s.split(' ').flatMap((part, i) => (i === 0 ? [part] : [<span key={i} className="arc-sp">·</span>, part]))
 
   const seated = assign !== null && assign.slot !== 'SPECTATOR'
   const accent = assign?.slot === 'P1' ? 'arc-p1' : assign?.slot === 'P2' ? 'arc-p2' : ''
@@ -123,8 +127,8 @@ export function PhoneController(props: { roomCode: string }): JSX.Element {
     center = (
       <>
         <div className="arc-big">GAME OVER</div>
-        <button type="button" className="arc-btn" onClick={sendStart}>
-          [ RESTART ]
+        <button type="button" className="arc-btn arc-btn-big" onClick={sendStart}>
+          [ PLAY AGAIN ]
         </button>
       </>
     )
@@ -133,10 +137,19 @@ export function PhoneController(props: { roomCode: string }): JSX.Element {
     center = (
       <>
         <div className="arc-word" style={{ fontSize: `min(14vw, calc(90vw / ${w.length}))` }}>
-          <span className="arc-typed">{w.slice(0, sync.typedLen)}</span>
-          <span className="arc-rest">{w.slice(sync.typedLen)}</span>
+          <span className="arc-typed">{glyph(w.slice(0, sync.typedLen))}</span>
+          <span className="arc-rest">{glyph(w.slice(sync.typedLen))}</span>
         </div>
-        <div className="arc-hint">TYPE IT</div>
+        <button
+          type="button"
+          className="arc-skip"
+          onPointerDown={(e) => {
+            e.preventDefault()
+            sendSkip()
+          }}
+        >
+          [ SKIP ]
+        </button>
       </>
     )
   } else {

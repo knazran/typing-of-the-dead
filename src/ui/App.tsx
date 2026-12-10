@@ -82,6 +82,7 @@ function dangerOf(s: GameState): number {
 }
 
 export function App() {
+  const dangerRef = useRef<HTMLDivElement>(null)
   const [mode, setMode] = useState<GameMode>('attract')
   const [over, setOver] = useState<RunStats | null>(null)
   const [versus, setVersusState] = useState<Versus>({ phase: 'idle' })
@@ -445,7 +446,8 @@ export function App() {
         if (entry.typed !== z.typed) {
           entry.typed = z.typed
           // Words are lowercase a-z and spaces only, so innerHTML is safe here.
-          el.innerHTML = `<span class="typed">${z.word.slice(0, z.typed)}</span><span class="rest">${z.word.slice(z.typed)}</span>`
+          const sp = (w: string) => w.replace(/ /g, '<span class="sp">␣</span>')
+          el.innerHTML = `<span class="typed">${sp(z.word.slice(0, z.typed))}</span><span class="rest">${sp(z.word.slice(z.typed))}</span>`
         }
         const a = scene.project(z)
         if (!a.visible) {
@@ -497,6 +499,23 @@ export function App() {
     }
 
     let raf = 0
+    let nextBeat = 0
+    const updateDanger = (state: GameState, frozen: boolean, now: number) => {
+      const edge = dangerRef.current
+      const live = modeRef.current !== 'attract' && !state.over && !frozen
+      const d = live ? dangerOf(state) : 0
+      const k = d >= 0.6 ? clamp01((d - 0.6) / 0.4) : 0
+      if (edge) {
+        edge.style.opacity = String(k)
+        edge.style.setProperty('--pulse', `${(0.9 - 0.45 * k).toFixed(2)}s`)
+      }
+      if (k > 0 || d >= 0.6) {
+        if (now >= nextBeat) {
+          sfx.heartbeat(k)
+          nextBeat = now + (0.9 - 0.45 * k) * 1000
+        }
+      }
+    }
     let last = performance.now()
     const frame = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000)
@@ -512,6 +531,7 @@ export function App() {
       scene.render()
       updateTags(game.state)
       updateHud(game.state, dt)
+      updateDanger(game.state, frozen, now)
       raf = requestAnimationFrame(frame)
     }
     raf = requestAnimationFrame(frame)
@@ -590,6 +610,11 @@ export function App() {
       }
 
       const v = versusRef.current
+      if (e.key === 'Tab' && (v.phase === 'playing' || (v.phase === 'idle' && modeRef.current === 'solo' && !overRef.current))) {
+        e.preventDefault()
+        gameRef.current?.skipTarget(0)
+        return
+      }
       if (v.phase !== 'idle') {
         if (e.key === 'Escape') leaveVersus()
         else if (isMute && (v.phase === 'lobby' || v.phase === 'result')) toggleMute()
@@ -656,6 +681,7 @@ export function App() {
       <div ref={tagsRef} className="tags" />
       <div className="flash" />
       <div className="crt" />
+      <div ref={dangerRef} className="danger-edge" />
 
       <div className="hud">
         <div className="hud-tl">

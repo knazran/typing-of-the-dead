@@ -148,6 +148,8 @@ export class Game implements GameApi {
   typeChar(ch: string, player: PlayerIndex = 0): void {
     const s = this.state
     if (s.over || ch.length !== 1) return
+    const arcade = s.mode === 'arcade'
+    if (arcade && ch === ' ') return
     const p = this.player(player)
     if (!p) return
     let target = this.target(player)
@@ -159,12 +161,32 @@ export class Game implements GameApi {
     if (target.word[target.typed] !== ch) return this.typo(player)
 
     target.typed += 1
+    if (arcade) while (target.word[target.typed] === ' ') target.typed += 1
     p.streak += 1
     p.bestStreak = Math.max(p.bestStreak, p.streak)
     p.score += 10 * (1 + Math.floor(p.streak / 5))
     this.emit({ type: 'hit', zombie: target, player })
     if (p.streak % 5 === 0) this.emit({ type: 'streak', streak: p.streak, player })
     if (target.typed >= target.word.length) this.kill(target, player)
+  }
+
+  skipTarget(player: PlayerIndex = 0): void {
+    const s = this.state
+    if (s.over) return
+    const p = this.player(player)
+    const dropped = this.target(player)
+    if (!p || !dropped) return
+    dropped.typed = 0
+    p.targetId = null
+    if (s.mode !== 'arcade') return
+    const claimed = this.players().map((q) => q.targetId)
+    let best: Zombie | undefined
+    for (const z of s.zombies) {
+      if (z.id !== dropped.id && !claimed.includes(z.id) && (!best || z.z > best.z)) best = z
+    }
+    if (!best) return
+    p.targetId = best.id
+    this.emit({ type: 'lock', zombie: best, player })
   }
 
   spawn(kind: ZombieKind): void {
