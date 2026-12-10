@@ -89,9 +89,10 @@ body,
 }
 
 .tag .sp {
-  font-size: 0.7em;
-  opacity: 0.55;
-  margin: 0 0.05em;
+  font-size: 1.15em;
+  font-weight: 900;
+  opacity: 0.9;
+  margin: 0 0.1em;
 }
 
 /* ---------- word tags ---------- */

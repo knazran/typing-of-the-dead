@@ -378,9 +378,10 @@
 }
 
 .arc-sp {
-  opacity: 0.35;
-  font-size: 0.6em;
-  padding: 0 0.1em;
+  opacity: 0.9;
+  font-size: 1em;
+  font-weight: 900;
+  padding: 0 0.08em;
 }
 .arc-btn-big {
   font-size: 2rem;

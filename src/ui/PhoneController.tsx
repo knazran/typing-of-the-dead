@@ -99,7 +99,7 @@ export function PhoneController(props: { roomCode: string }): JSX.Element {
   const sendStart = () => linkRef.current?.sendStart()
   const sendSkip = () => linkRef.current?.sendSkip()
   const glyph = (s: string) =>
-    s.split(' ').flatMap((part, i) => (i === 0 ? [part] : [<span key={i} className="arc-sp">·</span>, part]))
+    s.split(' ').flatMap((part, i) => (i === 0 ? [part] : [<span key={i} className="arc-sp">␣</span>, part]))
 
   const seated = assign !== null && assign.slot !== 'SPECTATOR'
   const accent = assign?.slot === 'P1' ? 'arc-p1' : assign?.slot === 'P2' ? 'arc-p2' : ''
