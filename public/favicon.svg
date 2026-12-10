@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" shape-rendering="crispEdges">
+  <rect width="64" height="64" rx="10" fill="#0b0a14"/>
+  <!-- skull -->
+  <g fill="#9be564">
+    <rect x="16" y="4" width="32" height="6"/>
+    <rect x="8" y="10" width="48" height="34"/>
+    <rect x="16" y="44" width="32" height="16"/>
+  </g>
+  <!-- skull shading -->
+  <rect x="50" y="10" width="6" height="34" fill="#5fa83a"/>
+  <rect x="44" y="44" width="4" height="16" fill="#5fa83a"/>
+  <!-- keycap eyes -->
+  <g>
+    <rect x="12" y="18" width="17" height="17" fill="#14060a"/>
+    <rect x="35" y="18" width="17" height="17" fill="#14060a"/>
+    <rect x="14" y="20" width="13" height="13" fill="#ff2b4f"/>
+    <rect x="37" y="20" width="13" height="13" fill="#ff2b4f"/>
+    <rect x="16" y="22" width="9" height="7" fill="#ffd23f"/>
+    <rect x="39" y="22" width="9" height="7" fill="#ffd23f"/>
+  </g>
+  <!-- nose -->
+  <rect x="29" y="37" width="6" height="6" fill="#14060a"/>
+  <!-- teeth gaps -->
+  <g fill="#14060a">
+    <rect x="22" y="48" width="4" height="12"/>
+    <rect x="30" y="48" width="4" height="12"/>
+    <rect x="38" y="48" width="4" height="12"/>
+  </g>
+</svg>

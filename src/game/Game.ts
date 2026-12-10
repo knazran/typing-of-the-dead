@@ -43,11 +43,11 @@ const SPAWN_GAP_X = 1.0
 const SPAWN_ZONE_DEPTH = 6
 const SPAWN_X_MARGIN = 0.3
 const ATTRACT_RESET_DELAY = 2.5
-const AI_MIN_CPS = 9
-const AI_MAX_CPS = 13
+const AI_MIN_CPS = 8
+const AI_MAX_CPS = 11
 const AI_TYPO_RATE = 0.03
 /** The AI waits until a zombie has walked this far in before locking on, so the demo has some menace. */
-const AI_ENGAGE_Z = -28
+const AI_ENGAGE_Z = -14
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz'
 
 function freshState(mode: GameMode): GameState {
@@ -96,6 +96,21 @@ export class Game implements GameApi {
     this.spawnTimer = SPAWN_INTERVAL_START - 0.6
     this.overTimer = 0
     this.aiTimer = 0.5
+    if (mode === 'attract') this.seedAttract()
+  }
+
+  /** Demo opens mid-fight so the zero-click preview shows action from the first second. */
+  private seedAttract(): void {
+    const seeds: [ZombieKind, number][] = [
+      ['walker', -9],
+      ['sprinter', -16],
+      ['walker', -22],
+      ['brute', -28],
+    ]
+    for (const [kind, z] of seeds) {
+      this.spawn(kind)
+      this.state.zombies[this.state.zombies.length - 1].z = z
+    }
   }
 
   update(dt: number): void {
