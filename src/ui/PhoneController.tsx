@@ -1,0 +1,138 @@
+// Phone-as-controller. Deliberately imports no three / scene / game code so phones load fast.
+import { useEffect, useRef, useState, type ChangeEvent, type JSX } from 'react'
+import { getOrCreatePlayerId } from '../supabase/client'
+import {
+  joinArcadeAsController,
+  type ArcadeControllerLink,
+  type ArcadeHapticKind,
+  type ArcadeLinkStatus,
+  type HostAssign,
+  type HostSync,
+} from '../supabase/realtime'
+import './arcade.css'
+
+const INCOMING_MS = 700
+
+export function PhoneController(props: { roomCode: string }): JSX.Element {
+  const { roomCode } = props
+  const [status, setStatus] = useState<ArcadeLinkStatus>('connecting')
+  const [assign, setAssign] = useState<HostAssign | null>(null)
+  const [sync, setSync] = useState<HostSync | null>(null)
+  const [flash, setFlash] = useState<{ kind: ArcadeHapticKind; n: number } | null>(null)
+  const [incoming, setIncoming] = useState(false)
+  const [value, setValue] = useState('')
+  const linkRef = useRef<ArcadeControllerLink | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    let incomingTimer: ReturnType<typeof setTimeout> | undefined
+    const onHaptic = (kind: ArcadeHapticKind) => {
+      if (kind === 'typo') navigator.vibrate?.([60, 30, 60])
+      else navigator.vibrate?.(25)
+      if (kind === 'attack') {
+        setIncoming(true)
+        clearTimeout(incomingTimer)
+        incomingTimer = setTimeout(() => setIncoming(false), INCOMING_MS)
+      } else {
+        setFlash((f) => ({ kind, n: (f?.n ?? 0) + 1 }))
+      }
+    }
+    // Deferred a tick so StrictMode's throwaway first mount never opens a channel.
+    const start = setTimeout(() => {
+      linkRef.current = joinArcadeAsController(roomCode, getOrCreatePlayerId(), {
+        onAssign: setAssign,
+        onSync: setSync,
+        onHaptic: (msg) => onHaptic(msg.kind),
+        onStatus: setStatus,
+      })
+    }, 0)
+    return () => {
+      clearTimeout(start)
+      clearTimeout(incomingTimer)
+      linkRef.current?.leave()
+      linkRef.current = null
+    }
+  }, [roomCode])
+
+  const onChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const chars = e.target.value.toUpperCase().replace(/[^A-Z0-9 -]/g, '')
+    for (const ch of chars) linkRef.current?.sendChar(ch)
+    setValue('')
+  }
+
+  const focusInput = () => inputRef.current?.focus()
+  const sendStart = () => linkRef.current?.sendStart()
+
+  const seated = assign !== null && assign.slot !== 'SPECTATOR'
+  const accent = assign?.slot === 'P1' ? 'arc-p1' : assign?.slot === 'P2' ? 'arc-p2' : ''
+  const statusText =
+    status === 'lost'
+      ? '● LINK LOST'
+      : !assign || status === 'connecting'
+        ? '● LINKING...'
+        : assign.slot === 'SPECTATOR'
+          ? '● SPECTATING'
+          : `● LINKED AS ${assign.slot}`
+
+  let center: JSX.Element
+  if (!seated) {
+    center = (
+      <div className="arc-msg">{assign ? 'SEATS FULL\nWATCH THE BIG SCREEN' : `ROOM ${roomCode.toUpperCase()}`}</div>
+    )
+  } else if (!sync) {
+    center = (
+      <button type="button" className="arc-btn" onClick={sendStart}>
+        [ START ]
+      </button>
+    )
+  } else if (!sync.alive) {
+    center = (
+      <>
+        <div className="arc-big">GAME OVER</div>
+        <button type="button" className="arc-btn" onClick={sendStart}>
+          [ RESTART ]
+        </button>
+      </>
+    )
+  } else if (sync.lockedWord) {
+    const w = sync.lockedWord
+    center = (
+      <div className="arc-word" style={{ fontSize: `min(14vw, calc(90vw / ${w.length}))` }}>
+        <span className="arc-typed">{w.slice(0, sync.typedLen)}</span>
+        <span className="arc-rest">{w.slice(sync.typedLen)}</span>
+      </div>
+    )
+  } else {
+    center = <div className="arc-msg">TYPE ANY ZOMBIE WORD ON SCREEN</div>
+  }
+
+  return (
+    <div className={`arc-phone ${accent}`}>
+      <div className="arc-topbar">
+        <span className={`arc-status ${status === 'lost' ? 'arc-lost' : ''}`}>{statusText}</span>
+        <span className="arc-score">{String(sync?.score ?? 0).padStart(6, '0')}</span>
+        <span className="arc-streak">x{sync?.streak ?? 0}</span>
+      </div>
+      {incoming && <div className="arc-incoming">INCOMING</div>}
+      <div className="arc-center">{center}</div>
+      <div className="arc-tapzone" onClick={focusInput}>
+        TAP TO TYPE
+        <input
+          ref={inputRef}
+          className="arc-input"
+          type="text"
+          value={value}
+          onChange={onChange}
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          enterKeyHint="go"
+          inputMode="text"
+          aria-label="Type here"
+        />
+      </div>
+      {flash && <div key={flash.n} className={`arc-flash arc-flash-${flash.kind}`} />}
+    </div>
+  )
+}

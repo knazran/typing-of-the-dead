@@ -140,3 +140,180 @@ export function joinVersusRoom(
     },
   }
 }
+
+// ---------------------------------------------------------------------------
+// Arcade TV mode: this screen hosts, phones are typing controllers.
+// Broadcast only. Keystrokes never touch Postgres.
+// ---------------------------------------------------------------------------
+
+export type ArcadeSlot = 'P1' | 'P2' | 'SPECTATOR'
+export type ArcadeHapticKind = 'kill' | 'typo' | 'attack'
+export type ArcadeLinkStatus = 'connecting' | 'linked' | 'lost'
+
+/** Phone → desktop. */
+export interface CtrlJoin {
+  playerId: string
+  name: string
+}
+export interface CtrlChar {
+  playerId: string
+  /** One uppercase ASCII character. */
+  char: string
+}
+export interface CtrlStart {
+  playerId: string
+}
+
+/** Desktop → phone. */
+export interface HostAssign {
+  playerId: string
+  slot: ArcadeSlot
+  color: string
+}
+export interface HostSync {
+  playerId: string
+  lockedWord: string | null
+  typedLen: number
+  streak: number
+  score: number
+  alive: boolean
+}
+export interface HostHaptic {
+  playerId: string
+  kind: ArcadeHapticKind
+}
+
+export interface ArcadeHostHandlers {
+  onJoin: (msg: CtrlJoin) => void
+  onChar: (msg: CtrlChar) => void
+  onStart: (msg: CtrlStart) => void
+  /** Phone client ids currently present on the channel (host excluded). */
+  onPresence?: (phoneIds: string[]) => void
+}
+
+export interface ArcadeHostLink {
+  sendAssign: (msg: HostAssign) => void
+  sendSync: (msg: HostSync) => void
+  sendHaptic: (msg: HostHaptic) => void
+  leave: () => void
+}
+
+export interface ArcadeControllerHandlers {
+  onAssign: (msg: HostAssign) => void
+  onSync: (msg: HostSync) => void
+  onHaptic: (msg: HostHaptic) => void
+  onStatus: (status: ArcadeLinkStatus) => void
+}
+
+export interface ArcadeControllerLink {
+  sendJoin: () => void
+  sendChar: (char: string) => void
+  sendStart: () => void
+  leave: () => void
+}
+
+const CTRL_JOIN_RETRY_MS = 2000
+
+function arcadeChannel(roomCode: string, clientId: string): RealtimeChannel | null {
+  if (!supabase) return null
+  return supabase.channel(`arcade-ctrl:${roomCode.toUpperCase()}`, {
+    config: { broadcast: { self: false }, presence: { key: clientId } },
+  })
+}
+
+export function joinArcadeAsHost(
+  roomCode: string,
+  hostId: string,
+  handlers: ArcadeHostHandlers,
+): ArcadeHostLink {
+  const channel = arcadeChannel(roomCode, hostId)
+  if (!channel || !supabase) {
+    return { sendAssign: noop, sendSync: noop, sendHaptic: noop, leave: noop }
+  }
+  const client = supabase
+  channel
+    .on('broadcast', { event: 'ctrl_join' }, ({ payload }) => handlers.onJoin(payload as CtrlJoin))
+    .on('broadcast', { event: 'ctrl_char' }, ({ payload }) => handlers.onChar(payload as CtrlChar))
+    .on('broadcast', { event: 'ctrl_start' }, ({ payload }) => handlers.onStart(payload as CtrlStart))
+    .on('presence', { event: 'sync' }, () => {
+      handlers.onPresence?.(Object.keys(channel.presenceState()).filter((id) => id !== hostId))
+    })
+    .subscribe((status) => {
+      if (status === 'SUBSCRIBED') void channel.track({ role: 'host' })
+    })
+  const send = (event: string, payload: object) => {
+    void channel.send({ type: 'broadcast', event, payload })
+  }
+  return {
+    sendAssign: (msg) => send('host_assign', msg),
+    sendSync: (msg) => send('host_sync', msg),
+    sendHaptic: (msg) => send('host_haptic', msg),
+    leave: () => {
+      void client.removeChannel(channel)
+    },
+  }
+}
+
+export function joinArcadeAsController(
+  roomCode: string,
+  playerId: string,
+  handlers: ArcadeControllerHandlers,
+): ArcadeControllerLink {
+  const channel = arcadeChannel(roomCode, playerId)
+  if (!channel || !supabase) {
+    return { sendJoin: noop, sendChar: noop, sendStart: noop, leave: noop }
+  }
+  const client = supabase
+  let left = false
+  let retry: ReturnType<typeof setInterval> | undefined
+  const stopRetry = () => {
+    clearInterval(retry)
+    retry = undefined
+  }
+  const send = (event: string, payload: object) => {
+    void channel.send({ type: 'broadcast', event, payload })
+  }
+  const sendJoin = () => send('ctrl_join', { playerId, name: 'PHONE' } satisfies CtrlJoin)
+
+  handlers.onStatus('connecting')
+  channel
+    .on('broadcast', { event: 'host_assign' }, ({ payload }) => {
+      const msg = payload as HostAssign
+      if (msg.playerId !== playerId) return
+      stopRetry()
+      handlers.onAssign(msg)
+    })
+    .on('broadcast', { event: 'host_sync' }, ({ payload }) => {
+      const msg = payload as HostSync
+      if (msg.playerId === playerId) handlers.onSync(msg)
+    })
+    .on('broadcast', { event: 'host_haptic' }, ({ payload }) => {
+      const msg = payload as HostHaptic
+      if (msg.playerId === playerId) handlers.onHaptic(msg)
+    })
+    .subscribe((status) => {
+      if (left) return
+      if (status === 'SUBSCRIBED') {
+        handlers.onStatus('linked')
+        void channel.track({ role: 'controller' })
+        // The host may subscribe after us: keep knocking until it seats us.
+        sendJoin()
+        stopRetry()
+        retry = setInterval(sendJoin, CTRL_JOIN_RETRY_MS)
+      } else {
+        stopRetry()
+        handlers.onStatus('lost')
+      }
+    })
+
+  return {
+    sendJoin,
+    sendChar: (char) => send('ctrl_char', { playerId, char } satisfies CtrlChar),
+    sendStart: () => send('ctrl_start', { playerId } satisfies CtrlStart),
+    leave: () => {
+      left = true
+      stopRetry()
+      void client.removeChannel(channel)
+    },
+  }
+}

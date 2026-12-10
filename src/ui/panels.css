@@ -1,0 +1,136 @@
+.pnl {
+  pointer-events: auto;
+  background: #000;
+  color: #e8e6d9;
+  border: 2px solid #e8e6d9;
+  box-shadow: 4px 4px 0 0 #e8e6d9;
+  padding: 10px 12px;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Courier New', monospace;
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 1.4;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+  border-radius: 0;
+}
+
+.pnl-board {
+  width: 210px;
+}
+
+.pnl-curse {
+  width: 230px;
+}
+
+.pnl-head {
+  color: #ffd400;
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  margin-bottom: 8px;
+}
+
+.pnl-help {
+  font-size: 10px;
+  opacity: 0.75;
+  margin-bottom: 8px;
+}
+
+.pnl-msg {
+  padding: 4px 0;
+}
+
+.pnl-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pnl-row {
+  display: grid;
+  grid-template-columns: 3.2em 3.4em 1fr 1em;
+  align-items: baseline;
+  padding: 1px 0;
+}
+
+.pnl-row-top {
+  color: #ffd400;
+}
+
+.pnl-score {
+  text-align: right;
+}
+
+.pnl-v {
+  text-align: right;
+  font-size: 9px;
+  color: #e0102a;
+}
+
+.pnl-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pnl-line {
+  display: flex;
+  gap: 6px;
+}
+
+.pnl-input {
+  flex: 1;
+  min-width: 0;
+  background: #000;
+  color: #e8e6d9;
+  border: 2px solid #e8e6d9;
+  border-radius: 0;
+  padding: 4px 6px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: uppercase;
+  caret-color: #ffd400;
+  outline: none;
+  box-shadow: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.pnl-input:focus {
+  border-color: #ffd400;
+}
+
+.pnl-initials {
+  flex: 0 0 4.2em;
+  text-align: center;
+}
+
+.pnl-btn {
+  background: #000;
+  color: #ffd400;
+  border: 2px solid #ffd400;
+  border-radius: 0;
+  padding: 4px 8px;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pnl-btn:hover:not(:disabled) {
+  background: #ffd400;
+  color: #000;
+}
+
+.pnl-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pnl-err {
+  color: #e0102a;
+}
+
+.pnl-ok {
+  color: #5dff4f;
+}

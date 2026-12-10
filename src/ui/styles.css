@@ -221,20 +221,58 @@ body,
   left: 50%;
   transform: translateX(-50%);
   width: min(360px, 40vw);
+  padding: 6px 10px;
   text-align: center;
+  background: var(--black);
+  border: 2px solid var(--red);
+}
+
+.rival .label {
+  color: var(--red);
 }
 
 .rival-bar {
-  height: 8px;
+  height: 12px;
   margin-top: 4px;
-  border: 2px solid var(--red);
+  border: 2px solid var(--bone);
   background: var(--black);
 }
 
 .rival-fill {
   width: 0%;
   height: 100%;
+  background: var(--green);
+}
+
+.rival-fill.mid {
+  background: var(--yellow);
+}
+
+.rival-fill.high {
   background: var(--red);
+}
+
+.rival-text {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  color: var(--bone);
+  white-space: nowrap;
+}
+
+.online {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  padding: 2px 8px;
+  border: 2px solid var(--bone);
+  background: var(--black);
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.3em;
 }
 
 .toast {
@@ -251,6 +289,12 @@ body,
   border: 3px solid var(--black);
   box-shadow: 6px 6px 0 var(--red);
   visibility: hidden;
+}
+
+.toast.red {
+  background: var(--red);
+  color: var(--bone);
+  box-shadow: 6px 6px 0 var(--black);
 }
 
 .toast.show {
@@ -428,7 +472,7 @@ body,
 .demo-label {
   position: fixed;
   right: 16px;
-  bottom: 16px;
+  bottom: 48px;
   z-index: 30;
   padding: 2px 8px;
   border: 2px solid var(--green);
@@ -445,8 +489,8 @@ body,
 .gameover {
   position: fixed;
   left: 50%;
-  bottom: 12vh;
-  transform: translateX(-50%);
+  top: 50%;
+  transform: translate(-50%, -50%);
   z-index: 30;
   padding: 18px 28px;
   background: var(--black);
@@ -454,6 +498,45 @@ body,
   box-shadow: 8px 8px 0 var(--red);
   text-align: center;
   min-width: min(520px, 92vw);
+  max-width: 96vw;
+  max-height: 94vh;
+  overflow-y: auto;
+}
+
+.gameover.won {
+  border-color: var(--green);
+  box-shadow: 8px 8px 0 var(--green);
+}
+
+.gameover.won h2 {
+  color: var(--green);
+}
+
+.over-cols {
+  display: flex;
+  gap: 28px;
+  align-items: flex-start;
+}
+
+.over-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.over-entry {
+  margin-bottom: 16px;
+  text-align: left;
+}
+
+.over-board {
+  flex: 0 0 260px;
+  text-align: left;
+}
+
+@media (max-width: 900px) {
+  .over-board {
+    display: none;
+  }
 }
 
 .gameover h2 {
@@ -490,4 +573,129 @@ body,
   font-size: 12px;
   letter-spacing: 0.3em;
   color: #8a887d;
+}
+
+/* ---------- attract side panels ---------- */
+
+.side {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 30;
+  width: 240px;
+}
+
+.side-left {
+  left: 16px;
+}
+
+.side-right {
+  right: 16px;
+}
+
+@media (max-width: 900px) {
+  .side {
+    display: none;
+  }
+}
+
+/* ---------- versus lobby ---------- */
+
+.lobby {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 14vh;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  padding: 14px 20px;
+  background: var(--black);
+  border-top: 3px solid var(--yellow);
+  border-bottom: 3px solid var(--yellow);
+  font-weight: 900;
+  letter-spacing: 0.2em;
+}
+
+.lobby-room {
+  font-size: 22px;
+  color: var(--yellow);
+}
+
+.lobby-room b {
+  padding: 0 8px;
+  background: var(--yellow);
+  color: var(--black);
+  letter-spacing: 0.3em;
+}
+
+.lobby-status {
+  font-size: 18px;
+  color: var(--bone);
+}
+
+.lobby-status.ok {
+  color: var(--green);
+}
+
+.lobby-hint {
+  font-size: 12px;
+  letter-spacing: 0.3em;
+  color: #8a887d;
+}
+
+/* ---------- versus countdown ---------- */
+
+.countdown {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 35;
+  font-size: 34vh;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--yellow);
+  text-shadow:
+    8px 8px 0 var(--red),
+    16px 16px 0 var(--black);
+  pointer-events: none;
+  animation: count-pop 0.7s steps(5, end) forwards;
+}
+
+@keyframes count-pop {
+  0% {
+    transform: translate(-50%, -50%) scale(1.5);
+  }
+  40% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+/* Arcade TV Mode: P1 green, P2 cyan, matching the lock-on rings. */
+.app.arcade .tag.locked,
+.app.arcade .tag.locked .rest,
+.app.arcade .tag.locked::after {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.tag.locked-p2,
+.tag.locked-p2 .rest {
+  border-color: #35e0ff;
+  color: #35e0ff;
+}
+
+.tag.locked-p2::after {
+  content: '▼';
+  position: absolute;
+  left: 50%;
+  bottom: -16px;
+  transform: translateX(-50%);
+  color: #35e0ff;
+  font-size: 12px;
+  line-height: 1;
 }

@@ -7,6 +7,8 @@ import {
   type GameEvent,
   type GameMode,
   type GameState,
+  type PlayerIndex,
+  type PlayerState,
   type Zombie,
   type ZombieKind,
 } from './types'
@@ -32,6 +34,9 @@ const KINDS = Object.keys(KIND) as ZombieKind[]
 
 const MAX_DT = 0.1
 const MAX_LIVE = 7
+/** Arcade mode with two phones: a busier alley so both players have something to type. */
+const MAX_LIVE_DUO = 10
+const SPAWN_INTERVAL_DUO_SCALE = 0.75
 const KILLS_PER_WAVE = 8
 const SPAWN_INTERVAL_START = 2.2
 const SPAWN_INTERVAL_STEP = 0.15
@@ -59,11 +64,16 @@ function freshState(mode: GameMode): GameState {
     streak: 0,
     bestStreak: 0,
     kills: 0,
+    p2: null,
     hp: MAX_HP,
     wave: 1,
     time: 0,
     over: false,
   }
+}
+
+function freshPlayer(): PlayerState {
+  return { targetId: null, score: 0, streak: 0, bestStreak: 0, kills: 0 }
 }
 
 function rand(min: number, max: number): number {
@@ -89,14 +99,18 @@ export class Game implements GameApi {
     return () => this.listeners.delete(listener)
   }
 
-  reset(mode: GameMode): void {
+  reset(mode: GameMode, players: 1 | 2 = 1): void {
     const zombies = this.state.zombies
     zombies.length = 0
-    Object.assign(this.state, freshState(mode), { zombies })
+    Object.assign(this.state, freshState(mode), { zombies, p2: players === 2 ? freshPlayer() : null })
     this.spawnTimer = SPAWN_INTERVAL_START - 0.6
     this.overTimer = 0
     this.aiTimer = 0.5
     if (mode === 'attract') this.seedAttract()
+  }
+
+  joinP2(): void {
+    if (!this.state.p2) this.state.p2 = freshPlayer()
   }
 
   /** Demo opens mid-fight so the zero-click preview shows action from the first second. */
@@ -130,24 +144,26 @@ export class Game implements GameApi {
     if (s.mode === 'attract') this.tickAi(dt)
   }
 
-  typeChar(ch: string): void {
+  typeChar(ch: string, player: PlayerIndex = 0): void {
     const s = this.state
     if (s.over || ch.length !== 1) return
-    let target = this.target()
+    const p = this.player(player)
+    if (!p) return
+    let target = this.target(player)
     if (!target) {
-      target = this.nearestStartingWith(ch)
-      if (!target) return this.typo()
-      s.targetId = target.id
+      target = this.nearestStartingWith(ch, this.player(player === 0 ? 1 : 0)?.targetId ?? null)
+      if (!target) return this.typo(player)
+      p.targetId = target.id
     }
-    if (target.word[target.typed] !== ch) return this.typo()
+    if (target.word[target.typed] !== ch) return this.typo(player)
 
     target.typed += 1
-    s.streak += 1
-    s.bestStreak = Math.max(s.bestStreak, s.streak)
-    s.score += 10 * (1 + Math.floor(s.streak / 5))
-    this.emit({ type: 'hit', zombie: target })
-    if (s.streak % 5 === 0) this.emit({ type: 'streak', streak: s.streak })
-    if (target.typed >= target.word.length) this.kill(target)
+    p.streak += 1
+    p.bestStreak = Math.max(p.bestStreak, p.streak)
+    p.score += 10 * (1 + Math.floor(p.streak / 5))
+    this.emit({ type: 'hit', zombie: target, player })
+    if (p.streak % 5 === 0) this.emit({ type: 'streak', streak: p.streak, player })
+    if (target.typed >= target.word.length) this.kill(target, player)
   }
 
   spawn(kind: ZombieKind): void {
@@ -184,15 +200,25 @@ export class Game implements GameApi {
     for (const l of this.listeners) l(e)
   }
 
-  private target(): Zombie | undefined {
-    const id = this.state.targetId
+  /** Per-player slot. P1's fields live at the top level of state (it satisfies PlayerState), P2's in state.p2. */
+  private player(player: PlayerIndex): PlayerState | null {
+    return player === 0 ? this.state : this.state.p2
+  }
+
+  private players(): PlayerState[] {
+    return this.state.p2 ? [this.state, this.state.p2] : [this.state]
+  }
+
+  private target(player: PlayerIndex = 0): Zombie | undefined {
+    const id = this.player(player)?.targetId ?? null
     return id === null ? undefined : this.state.zombies.find((z) => z.id === id)
   }
 
-  private nearestStartingWith(ch: string): Zombie | undefined {
+  /** Closest zombie whose word starts with ch, skipping the one the other player is locked on. */
+  private nearestStartingWith(ch: string, excludeId: number | null): Zombie | undefined {
     let best: Zombie | undefined
     for (const z of this.state.zombies) {
-      if (z.word[0] === ch && (!best || z.z > best.z)) best = z
+      if (z.id !== excludeId && z.word[0] === ch && (!best || z.z > best.z)) best = z
     }
     return best
   }
@@ -200,22 +226,24 @@ export class Game implements GameApi {
   private remove(zombie: Zombie): void {
     const s = this.state
     s.zombies.splice(s.zombies.indexOf(zombie), 1)
-    if (s.targetId === zombie.id) s.targetId = null
+    for (const p of this.players()) if (p.targetId === zombie.id) p.targetId = null
   }
 
-  private kill(zombie: Zombie): void {
+  private kill(zombie: Zombie, player: PlayerIndex): void {
     const s = this.state
-    s.score += KIND[zombie.kind].score
-    s.kills += 1
-    s.wave = 1 + Math.floor(s.kills / KILLS_PER_WAVE)
+    const p = this.player(player)!
+    p.score += KIND[zombie.kind].score
+    p.kills += 1
+    s.wave = 1 + Math.floor((s.kills + (s.p2?.kills ?? 0)) / KILLS_PER_WAVE)
     this.remove(zombie)
-    this.emit({ type: 'kill', zombie })
+    this.emit({ type: 'kill', zombie, player })
   }
 
-  private typo(): void {
-    this.state.streak = 0
+  /** Only the typist loses their streak, but the alley is shared so every zombie lurches. */
+  private typo(player: PlayerIndex): void {
+    this.player(player)!.streak = 0
     for (const z of this.state.zombies) z.z += LURCH
-    this.emit({ type: 'typo' })
+    this.emit({ type: 'typo', player })
   }
 
   private resolveBites(): void {
@@ -223,7 +251,7 @@ export class Game implements GameApi {
     for (const z of s.zombies.filter((z) => z.z >= BITE_Z)) {
       this.remove(z)
       s.hp -= 1
-      s.streak = 0
+      for (const p of this.players()) p.streak = 0
       this.emit({ type: 'bite', zombie: z })
       if (s.hp <= 0) {
         s.over = true
@@ -236,11 +264,11 @@ export class Game implements GameApi {
   private tickSpawner(dt: number): void {
     const s = this.state
     this.spawnTimer += dt
-    const interval = Math.max(
-      SPAWN_INTERVAL_FLOOR,
-      SPAWN_INTERVAL_START - (s.wave - 1) * SPAWN_INTERVAL_STEP,
-    )
-    if (this.spawnTimer < interval || s.zombies.length >= MAX_LIVE) return
+    const duo = s.mode === 'arcade' && s.p2 !== null
+    const interval =
+      Math.max(SPAWN_INTERVAL_FLOOR, SPAWN_INTERVAL_START - (s.wave - 1) * SPAWN_INTERVAL_STEP) *
+      (duo ? SPAWN_INTERVAL_DUO_SCALE : 1)
+    if (this.spawnTimer < interval || s.zombies.length >= (duo ? MAX_LIVE_DUO : MAX_LIVE)) return
     this.spawnTimer = 0
     this.spawn(this.rollKind())
   }

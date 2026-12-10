@@ -1,0 +1,112 @@
+import { useRef, useState } from 'react'
+import { isSupabaseConfigured } from '../supabase/client'
+import { submitScore, type ScoreMode } from '../supabase/db'
+import './panels.css'
+
+export const INITIALS_KEY = 'segfault-alley:initials'
+
+export function filterInitials(raw: string): string {
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3)
+}
+
+export function loadInitials(): string {
+  try {
+    return filterInitials(localStorage.getItem(INITIALS_KEY) ?? '')
+  } catch {
+    return ''
+  }
+}
+
+export function saveInitials(initials: string): void {
+  try {
+    localStorage.setItem(INITIALS_KEY, initials)
+  } catch {
+    // storage blocked: ignore
+  }
+}
+
+type Status = 'idle' | 'saving' | 'saved' | 'failed'
+
+export function ScoreEntry(props: {
+  score: number
+  wpm: number
+  maxStreak: number
+  mode: ScoreMode
+  onSubmitted: () => void
+}) {
+  const [initials, setInitials] = useState(loadInitials)
+  const [status, setStatus] = useState<Status>('idle')
+  const submitted = useRef(false)
+
+  if (!isSupabaseConfigured) {
+    return (
+      <div className="pnl">
+        <div className="pnl-msg pnl-err">LEADERBOARD OFFLINE</div>
+      </div>
+    )
+  }
+
+  const submit = async () => {
+    if (submitted.current || initials.length === 0) return
+    submitted.current = true
+    setStatus('saving')
+    saveInitials(initials)
+    const ok = await submitScore({
+      initials,
+      score: props.score,
+      wpm: props.wpm,
+      maxStreak: props.maxStreak,
+      mode: props.mode,
+    })
+    if (ok) {
+      setStatus('saved')
+      props.onSubmitted()
+    } else {
+      // allow a retry after a failed save
+      submitted.current = false
+      setStatus('failed')
+    }
+  }
+
+  if (status === 'saved') {
+    return (
+      <div className="pnl">
+        <div className="pnl-msg pnl-ok">
+          SAVED — {initials.padEnd(3, 'A')} {String(props.score).padStart(6, '0')}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="pnl">
+      <div className="pnl-head">ENTER INITIALS</div>
+      <div className="pnl-line">
+        <input
+          className="pnl-input pnl-initials"
+          value={initials}
+          maxLength={3}
+          autoFocus
+          spellCheck={false}
+          autoComplete="off"
+          disabled={status === 'saving'}
+          onChange={(e) => setInitials(filterInitials(e.target.value))}
+          onKeyDown={(e) => {
+            e.stopPropagation()
+            if (e.key === 'Enter') void submit()
+          }}
+        />
+        <button
+          type="button"
+          className="pnl-btn"
+          disabled={status === 'saving' || initials.length === 0}
+          onClick={() => void submit()}
+        >
+          [ SAVE ]
+        </button>
+      </div>
+      {status === 'saving' && <div className="pnl-msg">SAVING...</div>}
+      {status === 'failed' && <div className="pnl-msg pnl-err">SAVE FAILED</div>}
+    </div>
+  )
+}

@@ -9,6 +9,10 @@ import type { ZombieRig } from './zombieMesh'
 const CAM_POS = new THREE.Vector3(0, 1.6, 0)
 const CAM_LOOK = new THREE.Vector3(0, 1.2, -10)
 
+const RING_COLOR = 0xffe02a
+const RING_P1_ARCADE = 0x5dff4f
+const RING_P2_ARCADE = 0x35e0ff
+
 const PARTICLE_COUNT = 56
 const BURST = 14
 const PARTICLE_LIFE = 0.7
@@ -33,7 +37,8 @@ export class AlleyScene implements SceneApi {
   private camera = new THREE.PerspectiveCamera(62, 1, 0.1, 100)
   private alley: Alley
   private rigs = new Map<number, ZombieRig>()
-  private ring: THREE.Mesh
+  private ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>
+  private ring2: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>
   private particles: Particle[] = []
   private nextParticle = 0
   private time = 0
@@ -52,13 +57,19 @@ export class AlleyScene implements SceneApi {
 
     // Lock-on cue: flat yellow square ring on the ground, shared by whichever zombie is targeted.
     const ringGeo = new THREE.RingGeometry(0.5, 0.64, 4, 1, Math.PI / 4)
-    this.ring = new THREE.Mesh(
-      ringGeo,
-      new THREE.MeshBasicMaterial({ color: 0xffe02a, side: THREE.DoubleSide, fog: false }),
-    )
-    this.ring.rotation.x = -Math.PI / 2
-    this.ring.visible = false
-    this.scene.add(this.ring)
+    const makeRing = (color: number) => {
+      const ring = new THREE.Mesh(
+        ringGeo,
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, fog: false }),
+      )
+      ring.rotation.x = -Math.PI / 2
+      ring.visible = false
+      this.scene.add(ring)
+      return ring
+    }
+    this.ring = makeRing(RING_COLOR)
+    // Second player's lock-on (arcade mode only).
+    this.ring2 = makeRing(RING_P2_ARCADE)
 
     for (let i = 0; i < PARTICLE_COUNT; i++) {
       const mesh = new THREE.Mesh(particleGeo, particleMat)
@@ -96,16 +107,10 @@ export class AlleyScene implements SceneApi {
       }
     }
 
-    // Lock-on ring.
-    const target = state.targetId === null ? undefined : state.zombies.find((z) => z.id === state.targetId)
-    if (target) {
-      const s = KINDS[target.kind].scale * (1 + Math.sin(t * 10) * 0.08)
-      this.ring.visible = true
-      this.ring.position.set(target.x, 0.03, target.z)
-      this.ring.scale.set(s, s, s)
-    } else {
-      this.ring.visible = false
-    }
+    // Lock-on rings.
+    this.ring.material.color.setHex(state.mode === 'arcade' ? RING_P1_ARCADE : RING_COLOR)
+    this.placeRing(this.ring, state, state.targetId, t)
+    this.placeRing(this.ring2, state, state.p2?.targetId ?? null, t)
 
     // Shatter particles.
     for (const p of this.particles) {
@@ -139,6 +144,15 @@ export class AlleyScene implements SceneApi {
     this.camera.updateMatrixWorld()
 
     this.alley.update(t)
+  }
+
+  private placeRing(ring: THREE.Mesh, state: GameState, targetId: number | null, t: number): void {
+    const target = targetId === null ? undefined : state.zombies.find((z) => z.id === targetId)
+    ring.visible = Boolean(target)
+    if (!target) return
+    const s = KINDS[target.kind].scale * (1 + Math.sin(t * 10) * 0.08)
+    ring.position.set(target.x, 0.03, target.z)
+    ring.scale.set(s, s, s)
   }
 
   handleEvent(e: GameEvent): void {
